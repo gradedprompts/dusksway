@@ -1,0 +1,4024 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#211a29">
+<title>Dusksway</title>
+<style>
+  :root {
+    color-scheme: dark;
+    font-family: system-ui, -apple-system, sans-serif;
+    color: #fff0e4;
+    background: #211a29;
+    --muted: #d4bcb6;
+    --accent: #ffcc9d;
+    --line: #f9ccb82b;
+    --glass: #211a25cf;
+    --inset-x: max(clamp(16px, 4vw, 56px), env(safe-area-inset-left), env(safe-area-inset-right));
+    --masthead-y: max(clamp(18px, 4vw, 44px), env(safe-area-inset-top));
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+  body { position: relative; height: 100dvh; -webkit-user-select: none; user-select: none; }
+  [hidden] { display: none !important; }
+  button {
+    min-height: 44px;
+    color: inherit;
+    background: #fff0e409;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:disabled { cursor: default; }
+  button:hover { background: #fff0e41a; border-color: #f9ccb861; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  button[aria-pressed="true"] { color: #fff4e8; background: #d1845044; border-color: #f6ae8174; }
+  #view, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  canvas { display: block; outline: 0; touch-action: none; }
+  #view::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+    pointer-events: none;
+    background: linear-gradient(180deg, #1b142467, transparent 24%, transparent 70%, #140f19a6);
+  }
+  #interface { position: absolute; inset: 0; pointer-events: none; }
+  #interface button { pointer-events: auto; }
+  .masthead {
+    position: absolute;
+    inset: var(--masthead-y) var(--inset-x) auto;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .wordmark { margin: 0 0 10px; font: 500 clamp(36px, 5vw, 68px)/.92 Georgia, serif; letter-spacing: -.062em; text-shadow: 0 3px 22px #2719219e; }
+  .mode, .label {
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 720;
+    letter-spacing: .19em;
+    text-transform: uppercase;
+  }
+  .mode { display: flex; align-items: center; gap: 8px; color: #f5d4c4; }
+  .mode::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #f4ab7c; box-shadow: 0 0 10px #f4ab7c91; }
+  .mast-tools { display: flex; align-items: center; padding-inline-end: 115px; }
+  .population { text-align: right; text-shadow: 0 1px 12px #20141c; }
+  .population output { display: block; font: 400 clamp(24px, 3.4vw, 37px)/1 Georgia, serif; font-variant-numeric: lining-nums tabular-nums; margin-bottom: 4px; }
+  .photo {
+    position: fixed; top: var(--masthead-y); right: var(--inset-x); display: inline-flex;
+    align-items: center; justify-content: center; gap: 9px; padding: 0 15px; background: #241b2a88;
+  }
+  .camera-icon { position: relative; width: 15px; height: 11px; border: 1.3px solid currentColor; border-radius: 2px; }
+  .camera-icon::before { content: ""; position: absolute; left: 3px; top: -4px; width: 6px; height: 3px; border: 1px solid currentColor; border-radius: 2px 2px 0 0; }
+  .camera-icon::after { content: ""; position: absolute; inset: 2px 4px; border: 1px solid currentColor; border-radius: 50%; }
+  .bottom {
+    position: absolute;
+    inset: auto var(--inset-x) max(13px, env(safe-area-inset-bottom));
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+  }
+  .dock {
+    display: flex;
+    align-items: stretch;
+    padding: 9px;
+    border: 1px solid var(--line);
+    border-radius: 17px;
+    background: var(--glass);
+    box-shadow: 0 14px 50px #100b1759, inset 0 1px #fff5ed09;
+    backdrop-filter: blur(16px);
+  }
+  .dock-section { display: grid; gap: 7px; align-content: start; padding: 5px 10px 7px; }
+  .dock-section + .dock-section { border-left: 1px solid var(--line); }
+  .shape-info { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .fill-status { color: var(--accent); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .shape-button { display: flex; align-items: center; justify-content: space-between; width: 150px; gap: 20px; padding: 0 11px; font-size: 14px; }
+  .chevron { flex: none; width: 7px; height: 7px; margin-right: 3px; border-top: 1.5px solid var(--accent); border-right: 1.5px solid var(--accent); transform: rotate(45deg); }
+  .meter { height: 3px; overflow: hidden; background: #fff0e421; border-radius: 5px; }
+  .meter span { display: block; width: 100%; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; }
+  .lights { display: flex; gap: 4px; }
+  .lights button { padding: 0 12px; font-size: 13px; }
+  .help { display: flex; align-items: center; justify-content: center; gap: 15px; color: #efd9cc; font-size: 12px; text-shadow: 0 1px 8px #120d16; }
+  .help-actions { display: flex; gap: 4px; }
+  .mouse-short { display: none; }
+  #mouse-mode { padding: 0 7px; border-color: transparent; background: none; text-decoration: underline; text-underline-offset: 3px; font-size: 11px; white-space: nowrap; }
+  #mouse-mode:hover, #mouse-mode[aria-pressed="true"] { color: var(--accent); }
+  #hunter-toggle, #free-menu { padding: 0 10px; white-space: nowrap; font-size: 11px; }
+  .play-hud {
+    position: absolute; inset: max(clamp(15px, 3vw, 35px), env(safe-area-inset-top)) var(--inset-x) auto;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(70px, 1fr);
+    grid-template-areas: "flock shape pause"; align-items: start; gap: 10px;
+  }
+  .hud-block {
+    display: grid; gap: 7px; width: fit-content; max-width: 100%; padding: 11px 14px;
+    border: 1px solid var(--line); border-radius: 12px;
+    background: var(--glass); backdrop-filter: blur(12px);
+  }
+  .hud-flock { grid-area: flock; min-width: min(100%, 220px); }
+  .hud-shape { grid-area: shape; justify-self: center; text-align: center; }
+  .play-hud h2, .play-hud p { margin: 0; }
+  .play-hud h2 { font: 400 22px/1.1 Georgia, serif; }
+  .play-hud p { color: var(--muted); font-size: 12px; line-height: 1.35; }
+  .play-hud .meter { width: 100%; }
+  .pause-button {
+    grid-area: pause; justify-self: end; padding: 0 12px;
+    font-size: 13px; background: var(--glass); backdrop-filter: blur(12px);
+  }
+  .light-meter span { background: #faac7b; transform: scaleX(1); }
+  #evening-shape { color: var(--accent); }
+  #play-hint {
+    position: absolute; inset: auto var(--inset-x) max(14px, env(safe-area-inset-bottom));
+    margin: 0; text-align: center; color: #efd9cc; font-size: 12px; text-shadow: 0 1px 8px #120d16;
+  }
+  .overlay {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    padding: max(14px, env(safe-area-inset-top)) var(--inset-x) max(14px, env(safe-area-inset-bottom));
+    pointer-events: auto; background: #16111b24;
+  }
+  .screen {
+    width: min(100%, 450px); min-height: 0; max-height: 100%; overflow: auto; overscroll-behavior: contain;
+    display: grid; gap: 16px; padding: clamp(20px, 4.5vw, 36px);
+    border: 1px solid var(--line); border-radius: 20px;
+    background: var(--glass); backdrop-filter: blur(19px);
+    box-shadow: 0 22px 90px #100b177a, inset 0 1px #fff5ed09;
+  }
+  .screen h1, .screen h2, .screen p { margin: 0; }
+  .screen h2 { font: 400 clamp(29px, 5vw, 43px)/1.05 Georgia, serif; letter-spacing: -.035em; }
+  .screen p { font-size: 14px; line-height: 1.45; color: #efdad3; }
+  .screen .wordmark { font-size: clamp(54px, 8vw, 78px); }
+  .screen .muted, .screen .screen-hint { color: var(--muted); }
+  .screen .screen-hint { font-size: 12px; }
+  .screen .heading { display: grid; gap: 8px; min-width: 0; }
+  .screen-heading-row { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
+  .screen-heading-row .label { white-space: nowrap; }
+  .screen button { padding: 0 12px; font-size: 14px; }
+  .screen button.primary { background: #ffc99d; border-color: #ffc99d; color: #2e1b20; font-weight: 680; }
+  .screen button.primary:hover { background: #ffdab9; border-color: #ffdab9; }
+  .button-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .button-row > button { flex: 1 1 auto; }
+  .screen .button-stack { display: grid; gap: 8px; }
+  .screen .stars { color: var(--accent); font-size: 22px; letter-spacing: .1em; line-height: 1; }
+  .screen .season-stars { white-space: nowrap; font-size: 12px; color: var(--accent); }
+  .screen.season { width: min(100%, 720px); }
+  .evening-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .screen .evening-tile {
+    display: grid; justify-items: start; align-content: space-between; gap: 8px;
+    min-height: 101px; padding: 10px; text-align: left; background: #fff3e507;
+  }
+  .screen .evening-tile:hover:not(:disabled) { background: #f6b9921c; }
+  .tile-date { color: var(--muted); font-size: 10px; }
+  .tile-name { font-size: 13px; line-height: 1.2; }
+  .screen .evening-tile:disabled .tile-name, .tile-lock { color: #bea6aa; }
+  .screen .evening-tile .stars, .tile-lock { font-size: 11px; }
+  .goals { list-style: none; display: grid; gap: 7px; margin: 0; padding: 0; }
+  .goals li { display: flex; align-items: baseline; gap: 9px; color: #ede0da; font-size: 13px; line-height: 1.35; }
+  .goal-mark { color: #b49aa3; width: 13px; flex: none; text-align: center; }
+  .goals .met .goal-mark { color: var(--accent); }
+  .settings-fields { display: grid; gap: 5px; }
+  .setting {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 145px); align-items: center;
+    gap: 10px; min-height: 47px; font-size: 14px;
+  }
+  .setting input, .setting select { width: 100%; min-height: 44px; }
+  .setting input { margin: 0; accent-color: var(--accent); }
+  .setting select { border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; background: #322631; color: inherit; font: inherit; }
+  .setting input:focus-visible, .setting select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .setting .volume-control { display: flex; align-items: center; gap: 6px; }
+  .setting output { flex: none; min-width: 4ch; color: var(--muted); font-size: 11px; text-align: right; }
+  @media (max-width: 700px) {
+    .play-hud { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "flock pause" "shape shape"; }
+    .hud-shape { justify-self: start; text-align: left; }
+    .evening-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .notice { --notice-top: 33%; }
+  }
+  @media (max-width: 450px) {
+    .evening-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .screen { gap: 13px; }
+    .screen button { padding-inline: 9px; font-size: 13px; }
+  }
+  .notice {
+    position: absolute; left: 50%; top: var(--notice-top, 24%); transform: translateX(-50%);
+    max-width: min(90%, 420px); margin: 0; padding: 10px 16px; border: 1px solid var(--line);
+    border-radius: 22px; text-align: center; background: var(--glass); color: #ffdfc4; font-size: 14px;
+  }
+  .sound-status {
+    position: absolute; z-index: 2; left: var(--inset-x); bottom: max(12px, env(safe-area-inset-bottom));
+    margin: 0; padding: 7px 10px; border-radius: 8px; background: var(--glass); color: var(--accent); font-size: 12px;
+  }
+  .error {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    padding: 24px; text-align: center; color: #fff0e4;
+  }
+  @media (max-width: 560px) {
+    .masthead { align-items: center; }
+    .mode { font-size: 9px; }
+    .photo { position: static; gap: 6px; padding: 0 8px; font-size: 11px; }
+    .mast-tools { padding-inline-end: 0; }
+    .dock { padding: 5px; }
+    .dock-section { padding: 5px 7px; gap: 5px; }
+    .shape-button { width: 92px; gap: 3px; padding: 0 6px; font-size: 12px; }
+    .lights { gap: 3px; }
+    .lights button { padding: 0 6px; font-size: 12px; }
+    .label, .fill-status { font-size: 9px; letter-spacing: .05em; }
+    .help { gap: 5px 10px; flex-wrap: wrap; text-align: center; }
+    .help-actions { justify-content: center; max-width: 100%; }
+    .mouse-short { display: inline; }
+    .mouse-long { display: none; }
+  }
+  @media (max-width: 400px) {
+    .help { flex-direction: column; gap: 0; font-size: 11px; }
+    .camera-icon { display: none; }
+  }
+  @media (max-height: 420px) and (orientation: landscape) {
+    :root { --masthead-y: max(9px, env(safe-area-inset-top)); }
+    .wordmark { font-size: 34px; margin-bottom: 6px; }
+    .bottom { gap: 0; inset-block-end: max(2px, env(safe-area-inset-bottom)); }
+    .notice { top: 19%; }
+    .screen { gap: 9px; padding: 13px 20px; }
+    .screen .wordmark { font-size: 52px; }
+    .screen h2 { font-size: 27px; }
+    .screen .button-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .screen .evening-tile { min-height: 75px; gap: 5px; }
+  }
+  @media (max-height: 420px) and (min-width: 680px) and (orientation: landscape) {
+    .evening-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+<main id="view" aria-label="Dusksway starling simulation"></main>
+<div id="interface" hidden>
+  <div id="free-ui" hidden>
+  <header class="masthead">
+    <div>
+      <h1 class="wordmark">Dusksway</h1>
+      <div class="mode">Free sky</div>
+    </div>
+    <div class="mast-tools">
+      <div class="population"><output id="population">1,400</output><span class="label" id="flock-word">Starlings</span></div>
+    </div>
+  </header>
+  <div class="bottom">
+    <div class="dock">
+      <section class="dock-section" aria-label="Shape">
+        <div class="shape-info"><span class="label">Shape</span><span class="fill-status" id="fill-status"></span></div>
+        <button type="button" class="shape-button" id="shape"><span id="shape-name"></span><span class="chevron" aria-hidden="true"></span></button>
+        <div class="meter" id="shape-meter" role="progressbar" aria-label="Shape hold" aria-valuemin="0"><span id="hold-fill"></span></div>
+      </section>
+      <section class="dock-section" aria-label="Light">
+        <span class="label">Light</span>
+        <div class="lights" id="lights">
+          <button type="button" data-light="0">Dusk</button>
+          <button type="button" data-light="1">Twilight</button>
+          <button type="button" data-light="2">Night</button>
+        </div>
+      </section>
+    </div>
+    <div class="help">
+      <span>Move to lead · Flick or press Space to split · Arrows or WASD to lead</span>
+      <div class="help-actions">
+        <button type="button" id="mouse-mode" aria-pressed="false"><span class="mouse-long" id="mouse-long">Mouse follows pointer</span><span class="mouse-short" id="mouse-short">Mouse hover</span></button>
+        <button type="button" id="hunter-toggle" aria-pressed="false">Falcon off</button>
+        <button type="button" class="photo" id="photo"><span class="camera-icon" aria-hidden="true"></span>Photo</button>
+        <button type="button" id="free-menu">Menu</button>
+      </div>
+    </div>
+  </div>
+  </div>
+  <div id="play-ui" hidden>
+    <div class="play-hud">
+      <section class="hud-block hud-flock" aria-label="Evening status">
+        <h2 id="evening-name"></h2>
+        <div class="meter light-meter" role="progressbar" aria-label="Light left" id="evening-light"><span></span></div>
+        <p id="evening-flock"></p>
+        <p id="evening-hunter" hidden></p>
+      </section>
+      <section class="hud-block hud-shape" id="shape-hud" aria-label="Flock objective" hidden>
+        <p id="evening-shape"></p>
+        <div class="meter" id="evening-meter" role="progressbar" aria-label="Shape hold"><span></span></div>
+      </section>
+      <button type="button" class="pause-button" id="pause">Pause</button>
+    </div>
+    <p id="play-hint"></p>
+  </div>
+  <p class="notice" id="notice" role="status" hidden></p>
+  <div id="overlay" class="overlay" hidden>
+    <section id="screen" class="screen" role="dialog" aria-modal="true" aria-labelledby="screen-title"></section>
+  </div>
+  <p id="sound-status" class="sound-status" role="status" hidden></p>
+</div>
+<div id="error" class="error" role="alert" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  const error = document.getElementById("error");
+  if (typeof THREE === "undefined") {
+    error.textContent = "Could not load the 3D engine. Check your connection and reload.";
+    error.hidden = false;
+    return;
+  }
+
+  // Simulation and presentation tuning. Times are in seconds unless noted.
+  const T = {
+    step: 1 / 60,                 // Fixed simulation step.
+    maxSteps: 4,                  // Catch-up steps allowed in a displayed frame.
+    drawFrames: 40,               // Draws issued by the console's draw hook.
+    fov: 50,                      // Camera vertical field of view in degrees.
+    tilt: 20,                     // Camera's upward angle in degrees.
+    middleY: 40,                  // Height of the centre of the play plane.
+    frameHalfHeight: 92,          // Minimum framed half-height.
+    frameHalfWidth: 78,           // Minimum framed half-width.
+    edgeWidthShare: 0.8,          // Usable share of visible half-width.
+    edgeXMin: 70,                 // Minimum horizontal boundary on each side.
+    edgeXMax: 230,                // Maximum horizontal boundary on each side.
+    floorShare: 0.6,              // Floor offset below the middle in half-heights.
+    ceilingShare: 0.72,           // Ceiling offset above the middle in half-heights.
+    edgeDepth: 40,                // Depth boundary in both directions.
+    edgePush: 12,                 // Acceleration per unit past a boundary.
+    freeFlock: 1400,              // Unscaled sandbox flock.
+    capacity: 3200,               // Unscaled allocation for all bird state.
+    gridCell: 8,                  // Neighbour search cell width.
+    gridReach: 1,                 // Search one cell in each direction from the bird's cell.
+    hashSpare: 4,                 // Grid hash capacity per potential occupied cell.
+    neighbours: 7,                // Closest neighbours retained per bird.
+    neighbourInterval: 3,         // Steps between refreshes of a bird's list.
+    separationRadius: 3,          // Start avoiding a neighbour inside this distance.
+    separation: 320,              // Maximum acceleration away from each neighbour.
+    alignment: 2.4,               // Velocity matching gain.
+    cohesion: 2.2,                // Steering gain toward the neighbours' centre.
+    restlessXZ: 18,               // Sideways and depth wobble amplitude.
+    restlessY: 11,                // Vertical wobble amplitude.
+    wobbleX: 1.3,                 // Sideways wobble angular speed.
+    wobbleY: 1.07,                // Vertical wobble angular speed.
+    wobbleZ: 1.51,                // Depth wobble angular speed.
+    wobblePhaseY: 1.31,           // Vertical variation of each bird's wobble phase.
+    wobblePhaseZ: 0.83,           // Depth variation of each bird's wobble phase.
+    minSpeed: 30,                 // Normal minimum speed.
+    maxSpeed: 68,                 // Normal maximum speed.
+    maxForce: 700,                // Cap on total steering acceleration.
+    keyboardSpeed: 150,           // Speed of the keyboard lead point.
+    leadEase: 0.1,                // Lead point smoothing time.
+    leadForce: 60,                // Steering acceleration toward the lead point.
+    leadFade: 30,                 // Radius within which the lead force tapers.
+    driftForce: 22,               // Steering acceleration with no leader.
+    driftX: 42,                   // Amplitude of the wandering point horizontally.
+    driftY: 18,                   // Amplitude of the wandering point vertically.
+    driftRateX: 0.24,             // Horizontal angular speed of the wandering point.
+    driftRateY: 0.31,             // Vertical angular speed of the wandering point.
+    leadRingRadius: 2.6,          // Radius of the pointer marker on the plane.
+    leadRingWidth: 0.13,          // Thickness of the pointer marker.
+    leadRingOpacity: 0.42,        // Opacity of the pointer marker.
+    flickSpeed: 1.1,              // Screen widths per second needed for a swipe.
+    flickWindow: 0.09,            // Pointer history used to measure a swipe.
+    flickCooldown: 0.25,          // Minimum time between player swipes.
+    spaceLength: 80,              // Length of the keyboard swipe.
+    splitRadius: 34,              // Influence radius around the swipe path.
+    splitSpeed: 80,               // Maximum outward velocity impulse.
+    startleTime: 2 / 3,           // How long a split startles a bird.
+    startleLead: 0.15,            // Share of the player's pull retained while startled.
+    startleAlignment: 0.5,        // Share of alignment retained while startled.
+    startleSpeedBonus: 0.6,       // Increase to the top speed while startled.
+    cell: 10,                     // Default shape cell size.
+    fitWidth: 0.9,                // Largest shape width as a share of flock room.
+    fitHeight: 0.95,              // Largest shape height as a share of flock room.
+    glowScale: 2,                 // Glow sprite diameter in cell sizes.
+    glowEmpty: 0.07,              // Glow opacity in an empty cell.
+    glowFull: 0.22,               // Glow opacity at twice the required density.
+    glowDensity: 2,               // Required-density multiple at peak glow.
+    sampleEvery: 6,               // Steps between shape occupancy samples.
+    cellMinBirds: 2,              // Absolute minimum birds counted as a filled cell.
+    cellFlockShare: 0.2,          // Flock share distributed over cells for occupancy.
+    outlinePadding: 1,            // Extra cell sizes counted outside the outline.
+    heldCoverage: 0.85,           // Filled-cell share needed to build hold time.
+    heldInside: 0.7,              // Share of the flock needed in and near the outline.
+    heldSeconds: 4,               // Time needed to complete a shape.
+    holdDrain: 1.5,               // Hold seconds lost per second below either threshold.
+    boxPadding: 1,                // Shape box extension in cell sizes for activation.
+    pullStarts: 0.35,             // Box occupancy below which there is no shaping pull.
+    pullFull: 0.7,                // Box occupancy at which shaping pull reaches its peak.
+    shapeDepth: 9,                // Half-depth of the assigned target positions.
+    shapeForce: 90,               // Peak acceleration toward assigned shape targets.
+    shapeFade: 8,                 // Radius within which the shape force tapers.
+    shapeEase: 1.1,               // Maximum change in shaping strength per second.
+    shapeMinDrop: 0.6,            // Reduction of minimum speed under full shaping pull.
+    shapeMaxDrop: 0.3,            // Reduction of maximum speed under full shaping pull.
+    shapeAlignDrop: 0.4,          // Reduction of alignment under full shaping pull.
+    birdLength: 1,               // Beak-to-tail size of the bird mesh.
+    birdWingspan: 2,             // Wingtip-to-wingtip size of the bird mesh.
+    birdOpacity: 0.8,            // Silhouette opacity per bird.
+    wingRate: 7,                 // Wingbeats per second.
+    wingBias: 0.25,              // Constant added to the wingbeat's sine.
+    fogAir: 0.0006,              // Baseline open-air exponential fog.
+    fogWater: 0.0027,            // Baseline underwater exponential fog.
+    fogDarkening: 0.6,           // Extra density per unit of darkness.
+    dusk: 0,                     // Darkness at dusk.
+    twilight: 0.45,              // Darkness at the sandbox's middle light setting.
+    night: 0.9,                  // End-of-evening darkness.
+    lightEase: 0.15,             // Visual blend applied each draw after changing the light.
+    skyRadius: 950,              // Radius of the gradient sky around the camera.
+    skySegments: 32,             // Horizontal divisions of the sky geometry.
+    skyRings: 16,                // Vertical divisions of the sky geometry.
+    cameraNear: 0.5,             // Camera near clipping distance.
+    cameraFar: 2200,             // Camera far clipping distance.
+    renderScaleMax: 2,           // Cap on device pixel ratio for rendering.
+    leadRingSegments: 32,        // Smoothness of the pointer marker.
+    roostAboveFloor: 8,          // Height of the roost position exposed to tests.
+    roostHalfWidth: 50,          // Width of the roost on either side of its centre.
+    roostLeadTime: 45,           // Default seconds from the call to dark.
+    roostHeight: 22,             // Birds below this height over the roost can land.
+    roostPerSecond: 0.07,        // Share of the evening's flock admitted per second.
+    roostBudgetCap: 0.5,         // Seconds of landing capacity the roost can bank.
+    roostGlow: 0.75,             // Peak opacity of the glow over the reeds.
+    roostGlowHeight: 35,         // Visible height of the glow over the reeds.
+    roostPulseRate: 2.2,         // Angular speed of the roost glow pulse.
+    roostPulseDepth: 0.14,       // Amount the roost glow dims between peaks.
+    landingSpeed: 105,           // Downward speed of a starling dropping into the reeds.
+    landingSideShare: 0.2,       // Share of horizontal movement carried into landing.
+    landingScreenMargin: 3,     // Extra distance a bird falls past the screen before removal.
+    homeEndDelay: 2,             // Time to linger after the last bird is home.
+    homeStar: 0.9,               // Share home needed for the common home star.
+    passShare: 0.6,              // Share home needed to pass the evening.
+    carryBase: 0.75,             // Starting share independent of the previous evening.
+    carryShare: 0.25,            // Share of the start affected by the previous evening.
+    firstShapeAt: 12,            // Seconds until the first evening shape appears.
+    shapeTimeLimit: 34,          // Seconds a forming shape has to be held.
+    shapeGap: 3,                 // Time between one shape and the next.
+    shapeCutoff: 15,             // No new shapes this many seconds before the call.
+    shapeFadeOut: 0.8,           // Time a held or missed shape takes to fade out.
+    shapeNeedsDim: 0.45,         // Glow multiplier when the flock is too small.
+    driftPeriod: 24,             // Seconds in one complete shape sway.
+    driftAmplitude: 45,          // Maximum distance a shape moves left and right.
+    driftSideGap: 30,            // Space a drifting shape keeps from the flock's side limits.
+    arrivalFirst: 6,             // Time at which the first newcomer group appears.
+    arrivalLastShare: 0.55,      // Share of an evening at which its final group appears.
+    arrivalApproach: 6,          // Time for a group to fly in.
+    arrivalWait: 14,             // Time a group waits at the edge.
+    arrivalExit: 6,              // Time for a group to fly back out.
+    arrivalWideLimit: 120,       // Horizontal flock limit above which groups wait outside.
+    arrivalWideX: 1.1,           // Waiting x as a share of the wide-screen flock limit.
+    arrivalNarrowX: 0.45,       // Waiting x as a share of the narrow-screen flock limit.
+    arrivalMinY: 25,             // Lowest random wide-screen waiting height.
+    arrivalMaxY: 85,             // Highest random wide-screen waiting height.
+    arrivalClearance: 16,        // Clearance from the floor and ceiling at a waiting spot.
+    arrivalPull: 70,             // Acceleration toward a group's moving centre.
+    arrivalJoinCount: 6,         // Main-flock birds needed in reach to recruit a group.
+    arrivalJoinRadius: 30,       // Distance at which a main-flock bird can recruit.
+    arrivalRingRadius: 12,       // Radius of the faint waiting marker.
+    arrivalRingOpacity: 0.32,    // Opacity of the waiting marker.
+    arrivalCirclePeriod: 7,      // Time for one loop as a group waits.
+    arrivalCircleX: 6,           // Horizontal size of the waiting loop.
+    arrivalCircleY: 5,           // Vertical size of the waiting loop.
+    arrivalCircleZ: 4,           // Depth size of the waiting loop.
+    arrivalScatter: 13,          // Spread of birds at the start of a group.
+    entryMargin: 60,             // Extra distance beyond each edge for entrances and exits.
+    entryFlapSpeed: 48,          // Forward speed of arriving starlings.
+    entryFlockY: 13,             // Offset of the initial flock entry above the middle.
+    entryFlockSpread: 29,        // Spread of the initial evening flock.
+    hunterCruise: 70,            // Maximum cruise speed.
+    hunterEase: 0.38,            // Smoothing time when a cruising or recovering falcon turns.
+    hunterResponse: 2.6,         // How quickly a cruising falcon closes on its moving point.
+    hunterAirX: 70,              // Horizontal amplitude of the air patrol.
+    hunterAirZ: -20,             // Base depth offset of the air patrol.
+    hunterAirY: 6,              // Height offset below the ceiling and vertical amplitude.
+    hunterAirOrbit: 0.6,        // Angular speed of the air patrol.
+    hunterAirBob: 0.9,          // Angular speed of vertical motion in the air patrol.
+    hunterWaterX: 80,            // Horizontal amplitude of the underwater patrol.
+    hunterWaterZ: -25,           // Base depth offset of the underwater patrol.
+    hunterWaterY: 6,            // Height above the floor in the underwater patrol.
+    hunterWaterBobSize: 4,       // Vertical amplitude of the underwater patrol.
+    hunterWaterOrbit: 0.45,     // Angular speed of the underwater patrol.
+    hunterWaterBob: 0.7,        // Angular speed of vertical motion in the underwater patrol.
+    hunterOrbitDepth: 20,       // Depth amplitude of either patrol.
+    hunterSecondOrbit: 2.1,     // Second falcon's orbit phase offset.
+    hunterSecondBob: 1,         // Second falcon's vertical phase offset.
+    hunterWarmup: 20,           // Time before the attack clock starts in an evening.
+    hunterFirstDelay: 6,        // Time added to the first evening attack interval.
+    hunterSecondDelay: 1.5,      // First attack delay multiplier for the second falcon.
+    hunterFreeInterval: 15,      // Attack interval in free sky.
+    hunterIntervalJitter: 0.2,   // Variation around successive attack intervals.
+    hunterAwayInterval: 0.6,     // Interval multiplier after a falcon is driven off.
+    hunterTell: 1.3,             // Base duration of a warning.
+    hunterTellSeasonDrop: 0.15,  // Maximum warning reduction across the season.
+    hunterTellSpeed: 24,         // Slow flight speed during the warning.
+    hunterTellEase: 0.24,        // Turn smoothing time during the warning.
+    hunterTellTrack: 0.55,       // Fraction of the warning spent tracking before lock.
+    hunterAimCell: 18,          // Size of the cubes used to find the densest flock patch.
+    hunterAimLead: 0.3,         // Velocity extrapolation share for the target.
+    hunterRingStart: 28,        // Starting diameter of the warning ring.
+    hunterRingEnd: 10,          // Final diameter of the warning ring.
+    hunterRingBand: 1 / 7,      // Warning ring band thickness as a fraction of radius.
+    hunterRingPulse: 28,        // Angular speed of the warning pulse while tracking.
+    hunterRingLow: 0.52,        // Minimum opacity of the warning pulse.
+    hunterDive: 230,            // Speed of a stooping falcon.
+    hunterChaseRadius: 15,      // Distance from its locked target used to pick a group.
+    hunterChaseMax: 200,        // Maximum number of birds picked for one stoop.
+    hunterDiveTurn: 1.6,        // Maximum radians per second the dive may turn.
+    hunterChaseEnd: 6,          // Distance from the chase centre at which guidance ends.
+    hunterOvershoot: 140,       // Distance flown straight past the target before recovery.
+    hunterRecover: 3.5,         // Length of recovery.
+    hunterCatchRadius: 4.2,     // Distance from the dive path that puts a bird in reach.
+    hunterCatchMax: 100,        // Most birds the falcon can take on one dive.
+    hunterFearRadius: 16,       // Distance from a diving falcon where fear begins.
+    hunterFearForce: 900,       // Peak fear acceleration during a dive.
+    hunterTellFearRadius: 0.8,  // Warning fear distance relative to the dive.
+    hunterTellFearForce: 0.6,   // Warning fear force relative to the dive.
+    hunterCruiseFearRadius: 0.6,// Cruising fear distance relative to the dive.
+    hunterCruiseFearForce: 0.3, // Cruising fear force relative to the dive.
+    attackBunchRadius: 70,      // Range of bunching around the target.
+    attackBunchExtra: 2.5,      // Extra cohesion at the centre of the attack.
+    attackShapeDrop: 0.8,       // Reduction in shaping pull at the attack target.
+    attackSplitLength: 54,      // Half-length of parting along the line of attack.
+    mobRadius: 28,              // Range inside which the flock can mob a falcon.
+    mobShare: 0.22,             // Minimum flock share needed to mob.
+    mobMinimum: 25,             // Absolute minimum in range at full flock size.
+    mobFill: 3,                 // Seconds of successful mobbing to drive a falcon off.
+    mobDrain: 0.5,              // Drain speed relative to the fill speed.
+    mobSpeed: 58,               // Speed of a falcon shaking off a mob.
+    mobAwayTime: 25,            // Seconds a driven-off falcon is gone.
+    mobRingRadius: 6,           // Radius of the progress arc around the falcon.
+    mobWobble: 0.27,            // Maximum visible roll from a mob.
+    mobWobbleRate: 17,          // Angular speed of the visible mobbing wobble.
+    hunterWingspan: 7.5,        // Full tip-to-tip wingspan of the falcon.
+    hunterLength: 5.2,          // Falcon silhouette's beak-to-tail length.
+    hunterWingbeat: 2.4,        // Falcon wingbeats per second in cruise.
+    hunterWingSweep: 0.5,       // Angular amplitude of a cruising falcon's wingbeat.
+    hunterDiveTuck: 0.42,       // Share of the wingspan shown during a stoop.
+    windGustSlow: 0.6,          // Share of the slow part of a wind gust.
+    windGustFast: 0.4,          // Share of the fast part of a wind gust.
+    windGustSlowRate: 0.9,      // Angular speed of the slow gust.
+    windGustFastRate: 2.3,      // Angular speed of the fast gust.
+    windGustPhase: 1,           // Phase offset of the fast gust.
+    reedWindResponse: 18,      // Wind acceleration that doubles the reeds' sway.
+    rainStreaks: 260,           // Number of rain streaks passing across the view.
+    windStreaks: 42,            // Number of drifting specks in the wind.
+    galeStreaks: 76,            // Number of drifting specks in a gale.
+    rainFall: 0.77,             // Rain's typical vertical speed in screen heights per second.
+    rainLength: 0.025,          // Typical trail length in screen heights.
+    windStreakSpeed: 0.010,     // Horizontal speck speed per unit of wind.
+    windStreakLength: 0.014,    // Typical blown speck trail length in screen widths.
+    rainOpacity: 0.35,          // Maximum opacity of a rain streak.
+    windStreakOpacity: 0.43,    // Maximum opacity of a dry speck.
+    minBackdropFlock: 40,       // Seed a decorative flock if fewer birds remain on the results screen.
+    soundVolume: 0.7,           // Default master volume.
+    volumeSteps: 100,           // Number of steps in the settings volume slider.
+    soundStatusMs: 1800,        // How long the mute confirmation stays on the screen.
+    pinkLength: 5,              // Length of the shared pink-noise loop.
+    pinkOctaves: 13,            // Independent frequency bands contributing to pink noise.
+    pinkLevel: 2.2,             // Normalization of the generated noise.
+    pinkSeamTime: 0.045,        // Crossfade length where the noise loop wraps.
+    audioControlEvery: 0.08,    // Interval between updates to the flock and wind filters.
+    audioMixEase: 0.15,         // Smoothing time for the continuous sound controls.
+    audioMusicEase: 0.42,       // Smoothing time for the music-only switch.
+    audioTurnFull: 3,           // Average turning rate that fully brightens the rush.
+    audioRushFloor: 0.07,       // Quietest flock rush while birds are present.
+    audioRushSpeed: 0.15,       // Extra rush gain at the top speed.
+    audioRushTurn: 0.085,       // Extra rush gain while the flock turns hard.
+    audioRushSmall: 0.35,       // Gain fraction retained for a very small flock.
+    audioRushQ: 0.9,            // Band-pass width of the wing rush.
+    audioBedGain: 0.12,         // Baseline level of the low wind.
+    audioBedWind: 0.0025,       // Extra bed gain per unit of wind.
+    audioBedWindHz: 3,          // Extra wind cutoff in Hz per unit of wind.
+    audioChirpBase: 0.6,        // Chirps per second for a very small flock.
+    audioChirpFlock: 4.8,       // Extra chirps per second for the full sandbox flock.
+    audioChirpChorus: 15,       // Extra chirps per second at full roost chorus.
+    audioChirpLandings: 32,     // Number of landing starlings that brings the chorus to its peak.
+    audioChirpGain: 0.035,      // Loudness of individual background chirps.
+    audioChirpRoostBoost: 1.35, // Loudness multiplier for chirps during landing.
+    audioChirpDelay: 0.16,      // Initial chirp delay after audio activation.
+    audioEffectDelay: 0.018,    // Scheduling lead time for short sound effects.
+    audioAttackShare: 0.25,     // Share of each short effect spent fading in.
+    audioFloor: 0.0001,         // Positive floor for exponential envelopes.
+    audioStopTail: 0.02,        // Time before releasing an effect's finished audio nodes.
+    audioLimiter: -12,          // dB threshold for the master compressor.
+    musicEvery: 8,              // Seconds between pad chords.
+    musicAttack: 2.8,           // Time for each chord voice to swell in.
+    musicSustain: 3.1,          // Time the voice stays near its peak.
+    musicSustainShare: 0.72,    // Share of the peak level left before the final fade.
+    musicRelease: 3.7,          // Time for the voice to fade out.
+    musicOffset: 0.057,         // Stagger between notes of a chord.
+    musicDetune: 4,             // Maximum detuning per voice in cents.
+    musicVoiceGain: 0.031,      // Peak level of one pad voice.
+    musicGain: 0.23,           // Send level of the music bus.
+    musicDuskHz: 1830,          // Music low-pass cutoff at dusk.
+    musicNightHz: 460,         // Music low-pass cutoff at night.
+    initialShape: 0,             // Heart is selected when free sky opens.
+    initialRibbonWidth: 75,      // Starting ribbon half-width.
+    initialRibbonY: 22,          // Starting ribbon vertical curve amplitude.
+    initialRibbonDepth: 30,      // Starting ribbon depth curve amplitude.
+    initialRibbonSpread: 22,     // Starting ribbon scatter around its curve.
+    initialRibbonLift: 12,       // Height of the initial flock above the middle.
+    initialSpeed: 40,            // Typical starting speed of a starling.
+    ribbonHeadingX: -0.77,      // Sideways component of the initial ribbon's heading.
+    ribbonHeadingY: -0.39,      // Vertical component of the initial ribbon's heading.
+    ribbonHeadingZ: 0.38,       // Depth component of the initial ribbon's heading.
+    ribbonDepthScatter: 0.52,   // Depth scatter relative to the horizontal and vertical scatter.
+    reedCount: 144,              // Number of stems in the camera-fixed foreground.
+    reedSegments: 7,             // Curve divisions along each reed stem.
+    reedSway: 0.024,             // Calm-weather screen-space sway.
+    noticeTime: 3.5,             // How long a sandbox status message stays on screen.
+    photoUrlLifetime: 1000,      // Milliseconds to retain a downloaded PNG's temporary URL.
+    photoPrefix: "dusksway"      // Filename prefix for photos.
+  };
+
+  const SHAPES = [
+    { name: "Heart", rows: [
+      "..##...##..", ".####.####.", "###########", "###########", "###########",
+      ".#########.", "..#######..", "...#####...", "....###....", ".....#....."
+    ] },
+    { name: "Crescent", rows: [
+      "....#####..", "..####.....", ".###.......", ".###.......", "###........",
+      "###........", "###........", ".###.......", ".###.......", "..####.....", "....#####.."
+    ] },
+    { name: "Bird", rows: [
+      "##.........##", "###.......###", ".###.....###.", "..###...###..",
+      "...#######...", "....#####....", ".....###.....", "......#......"
+    ] },
+    { name: "Diamond", rows: [
+      "....#....", "...###...", "..#####..", ".#######.", "#########",
+      ".#######.", "..#####..", "...###...", "....#...."
+    ] },
+    { name: "Star", rows: [
+      ".....#.....", "....###....", "....###....", "###########", ".#########.",
+      "..#######..", "..#######..", ".####.####.", ".###...###.", ".##.....##."
+    ] },
+    { name: "Ring", rows: [
+      "...#####...", "..#######..", ".###...###.", "###.....###", "##.......##",
+      "##.......##", "##.......##", "###.....###", ".###...###.", "..#######..", "...#####..."
+    ] },
+    { name: "Arrow", rows: [
+      ".....#.....", "....###....", "...#####...", "..#######..", ".#########.",
+      "###########", "....###....", "....###....", "....###....", "....###....", "....###...."
+    ] },
+    { name: "Infinity", rows: [
+      "..####.......####..", ".######.....######.", "###..###...###..###",
+      "##....###.###....##", "##.....#####.....##", "##....###.###....##",
+      "###..###...###..###", ".######.....######.", "..####.......####.."
+    ] }
+  ];
+  const LIGHTS = [T.dusk, T.twilight, T.night];
+  const FLOCK_SIZES = {
+    large: { label: "Large", scale: 1 },
+    medium: { label: "Medium", scale: 0.6 },
+    small: { label: "Small", scale: 0.35 }
+  };
+  const WEATHER = {
+    calm: { air: "Calm", water: "Calm", wind: 0, gust: 0 },
+    wind: { air: "West wind", water: "Current", wind: 14, gust: 8, streaks: T.windStreaks },
+    gale: { air: "Gale", water: "Strong current", wind: 24, gust: 16, streaks: T.galeStreaks },
+    rain: { air: "Rain", water: "Heavy swell", wind: 3, gust: 3, ceiling: 0.36, speed: 0.9, haze: 0.22, cell: 8,
+      streaks: T.rainStreaks, falling: true },
+    fog: { air: "Fog", water: "Murky water", wind: 0, gust: 0, airFog: 6, waterFog: 1.5, haze: 0.55, tell: 0.8, ring: 0.5 }
+  };
+  const WORLD = {
+    flock: "starlings",
+    hunter: "falcon",
+    hunters: "falcons",
+    roost: "the reeds",
+    medium: "air",
+    attackFrom: "above",
+    gathering: "murmuration",
+    dusk: { zenith: "#30283e", sky: "#73546f", horizon: "#e6a17f", ground: "#302433", fog: "#a37777", sun: "#ffe1a8" },
+    night: { zenith: "#191a30", sky: "#3e3858", horizon: "#9a6677", ground: "#201a2a", fog: "#62556c", sun: "#d6908b" },
+    bird: "#211924",
+    birdTints: [0.75, 1.31],     // Range of brightness across the plumage.
+    birdProfile: [               // Three triangles, measured as fractions of span and length.
+      -0.13, 0, 0.14, -1, 0.63, -0.15, -0.09, 0, -0.30,
+       0.13, 0, 0.14,  0.09, 0, -0.30, 1, 0.63, -0.15,
+       0, 0.03, 0.50, -0.19, 0, -0.50, 0.19, 0, -0.50
+    ],
+    shape: "#ffd3a0",
+    glowFalloff: 4.5,             // How quickly the glow fades from the centre of each cell.
+    lead: "#fff1da",
+    sun: { azimuth: -0.235, elevation: 0.123, radius: 0.033, maxScreenOffset: 0.62 },
+    skyMix: {                     // Elevations that define the height of each sky colour band.
+      horizonToSky: [0.005, 0.52],
+      skyToZenith: [0.24, 0.80],
+      groundToHorizon: [-0.16, 0.014]
+    },
+    stars: {                      // Darkness at which stars begin and finish appearing.
+      appear: 0.34, full: 0.85, density: 0.045
+    },
+    skyGrain: 0.018,              // Strength of the fine texture over the sky.
+    reeds: ["#2e2430", "#231b29", "#191622"],
+    hunterColour: "#27202c",
+    hunterMarkings: "#bd8a78",
+    hunterMarkingOpacity: 0.82,
+    hunterProfile: {              // Falcon triangles in local coordinates, mirrored at the wings.
+      body: [
+         0, 0, 0.52, -0.20, 0, 0.17, 0.20, 0, 0.17,
+        -0.20, 0, 0.17, 0.20, 0, 0.17, 0, 0, -0.33,
+         0, 0, -0.09, -0.17, 0, -0.48, 0.17, 0, -0.48,
+         0, 0.27, 0.44, -0.20, 0, 0.17, 0, 0, -0.33,
+         0, 0.27, 0.44, 0.20, 0, 0.17, 0, 0, -0.33
+      ],
+      wing: [
+        0, 0, 0.16, 0.44, 0.10, 0.15, 0.45, -0.05, -0.18,
+        0, 0, 0.16, 0.45, -0.05, -0.18, 0, 0, -0.28,
+        0.44, 0.10, 0.15, 1, 0.17, -0.29, 0.45, -0.05, -0.18
+      ],
+      markings: [
+        -0.10, -0.012, 0.27, 0.10, -0.012, 0.27, 0.07, -0.012, 0.10,
+        -0.10, -0.012, 0.27, 0.07, -0.012, 0.10, -0.07, -0.012, 0.10
+      ]
+    },
+    warning: "#ff796c",
+    waiting: "#f9d4b4",
+    roostGlow: "#ffbd76",
+    rainStreak: "#d6c3dc",
+    windStreak: "#f4c7a7"
+  };
+  const EVENINGS = [
+    {
+      name: "First arrivals", date: "Late October", weather: "calm", duration: 140, start: 450, groups: [4, 138],
+      shapes: [{ name: "Heart", share: 0.6 }], hunters: 0, roost: 0, goal: { type: "gather" },
+      tip: "Lead the flock with your finger or the mouse. Lead it to the arriving groups to gather them, fill the shape, then bring everyone home before dark."
+    }, {
+      name: "The " + WORLD.hunter, date: "Early November", weather: "calm", duration: 160, start: 520, groups: [4, 158],
+      shapes: [{ name: "Heart", share: 0.5 }, { name: "Crescent", share: 0.6 }],
+      hunters: 1, interval: 16, roost: -50, goal: { type: "fewLost", pct: 0.04 },
+      tip: "A " + WORLD.hunter + " hunts tonight. When its ring goes steady, flick fast through the flock to split it so the " + WORLD.hunter + " dives into the gap."
+    }, {
+      name: "Bigger shapes", date: "Mid November", weather: "calm", duration: 170, start: 585, groups: [5, 143],
+      shapes: [{ name: "Star", cell: 11, share: 0.6 }, { name: "Ring", cell: 11, share: 0.75 }],
+      hunters: 1, interval: 16, roost: 50, goal: { type: "gather" },
+      tip: "Bigger shapes need more of the flock, so gather the newcomers first."
+    }, {
+      name: WEATHER.wind[WORLD.medium], date: "Late November", weather: "wind", duration: 170, start: 630, groups: [4, 193],
+      shapes: [{ name: "Bird", share: 0.5 }, { name: "Diamond", share: 0.6 }, { name: "Heart", share: 0.7 }],
+      hunters: 1, interval: 15, roost: 0, goal: { type: "homeAll", pct: 0.95 },
+      tip: "The wind pushes the flock to the right, so lead a little against it."
+    }, {
+      name: "Turning the tables", date: "Early December", weather: "calm", duration: 180, start: 700, groups: [4, 213],
+      shapes: [{ name: "Arrow", share: 0.6 }, { name: "Heart", share: 0.7 }],
+      hunters: 1, interval: 14, mob: true, roost: -60, goal: { type: "driveOff", n: 1 },
+      tip: "The flock fights back now. While the " + WORLD.hunter + " circles, lead the flock around it until it gives up. Give it room when the warning ring appears."
+    }, {
+      name: WEATHER.rain[WORLD.medium], date: "Mid December", weather: "rain", duration: 180, start: 740, groups: [4, 228],
+      shapes: [{ name: "Diamond", share: 0.5 }, { name: "Bird", share: 0.6 }, { name: "Heart", share: 0.7 }],
+      hunters: 1, interval: 14, mob: true, roost: 40, goal: { type: "fewLost", pct: 0.05 },
+      tip: "Rain keeps the flock low tonight, and the shapes sit low too."
+    }, {
+      name: "Drifting shapes", date: "Late December", weather: "calm", duration: 180, start: 810, groups: [4, 248],
+      shapes: [{ name: "Heart", drift: true, share: 0.6 }, { name: "Star", drift: true, share: 0.7 }],
+      hunters: 1, interval: 13, mob: true, roost: 0, goal: { type: "driveOff", n: 2 },
+      tip: "The shapes drift tonight. Follow them while you fill them."
+    }, {
+      name: WEATHER.fog[WORLD.medium], date: "New Year", weather: "fog", duration: 180, start: 855, groups: [4, 262],
+      shapes: [{ name: "Ring", share: 0.55 }, { name: "Arrow", share: 0.65 }, { name: "Bird", share: 0.75 }],
+      hunters: 1, interval: 13, mob: true, roost: -50, goal: { type: "fewLost", pct: 0.07 },
+      tip: "In fog you see the " + WORLD.hunter + " late, and its warning is short."
+    }, {
+      name: "Two " + WORLD.hunters, date: "Mid January", weather: "calm", duration: 190, start: 945, groups: [5, 231],
+      shapes: [{ name: "Star", share: 0.55 }, { name: "Heart", share: 0.65 }, { name: "Diamond", share: 0.75 }],
+      hunters: 2, interval: 18, mob: true, roost: 50, goal: { type: "driveOff", n: 2 },
+      tip: "Two " + WORLD.hunters + " hunt together. Drive one off and the other is still out there."
+    }, {
+      name: WEATHER.gale[WORLD.medium], date: "Late January", weather: "gale", duration: 190, start: 1035, groups: [5, 253],
+      shapes: [{ name: "Bird", drift: true, share: 0.6 }, { name: "Ring", share: 0.75 }],
+      hunters: 1, interval: 12, mob: true, roost: 0, goal: { type: "gather" },
+      tip: "The gale comes in gusts, so the flock never sits still."
+    }, {
+      name: "Early dark", date: "Early February", weather: "calm", duration: 130, start: 1100, groups: [4, 338],
+      shapes: [{ name: "Crescent", share: 0.5 }, { name: "Star", share: 0.65 }, { name: "Heart", share: 0.75 }],
+      hunters: 1, interval: 12, mob: true, roost: -40, roostLead: 35, goal: { type: "quickRoost", s: 25 },
+      tip: "The light goes fast tonight. Be ready to roost early."
+    }, {
+      name: "The great " + WORLD.gathering, date: "Late February", weather: "calm", duration: 240, start: 1350, groups: [6, 275],
+      shapes: [{ name: "Heart", share: 0.5 }, { name: "Star", share: 0.6 }, { name: "Bird", share: 0.7 },
+        { name: "Infinity", cell: 12, drift: true, share: 0.8 }],
+      hunters: 2, interval: 22, mob: true, roost: 0, goal: { type: "fewLost", pct: 0.09 },
+      tip: "The last evening of the season brings the whole flock, both " + WORLD.hunters + " and the biggest shape of all."
+    }
+  ];
+  // Tone cues list offset, start Hz, end Hz, duration and gain in that order.
+  const AUDIO = {
+    rush: { baseHz: 385, speedHz: 1040, turnHz: 590 },
+    bedHz: 156,
+    chirp: { pitch: [2050, 3660], ending: [0.74, 1.27], length: [0.035, 0.10] },
+    warning: [[0, 1510, 770, 0.14, 0.125], [0.19, 1410, 695, 0.135, 0.103], [0.37, 1280, 620, 0.16, 0.091]],
+    split: { startHz: 1570, endHz: 320, length: 0.30, gain: 0.26 },
+    taken: { startHz: 2160, endHz: 565, length: 0.26, gain: 0.21 },
+    flurry: [[0.025, 3410, 1740, 0.065, 0.055], [0.067, 2950, 1160, 0.083, 0.049], [0.12, 2670, 1510, 0.084, 0.038]],
+    shape: [[0, 587.33, 587.33, 0.52, 0.105], [0.13, 880, 880, 0.62, 0.083]],
+    joined: [[0, 2390, 3290, 0.059, 0.059], [0.054, 2970, 2430, 0.071, 0.052],
+      [0.111, 2700, 3600, 0.071, 0.056], [0.177, 2235, 3150, 0.089, 0.046]],
+    driven: [[0, 720, 1620, 0.105, 0.089], [0.083, 1510, 560, 0.17, 0.085]],
+    drivenRustle: { startHz: 1020, endHz: 430, length: 0.32, gain: 0.17 },
+    result: [[0, 523.25, 523.25, 0.43, 0.112], [0.17, 659.25, 659.25, 0.49, 0.10],
+      [0.34, 783.99, 783.99, 0.62, 0.091]],
+    failed: [[0, 493.88, 349.23, 0.56, 0.086]],
+    chords: [[50, 57, 60, 65], [46, 53, 57, 62], [45, 52, 55, 60], [48, 55, 57, 64]]
+  };
+
+  const TAU = Math.PI * 2;
+  const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+  const saturate = value => clamp(value, 0, 1);
+  const mix = (a, b, amount) => a + (b - a) * amount;
+  const capitalize = word => word[0].toUpperCase() + word.slice(1);
+  const timeReached = (actual, goal) => actual + T.step * 1e-7 >= goal;
+  const smooth = value => {
+    const amount = saturate(value);
+    return amount * amount * (3 - 2 * amount);
+  };
+  const stride = T.neighbours;
+  const adjacentOffsets = [];
+  for (let z = -T.gridReach; z <= T.gridReach; z++) {
+    for (let y = -T.gridReach; y <= T.gridReach; y++) {
+      for (let x = -T.gridReach; x <= T.gridReach; x++) {
+        adjacentOffsets.push([x, y, z, x * x + y * y + z * z]);
+      }
+    }
+  }
+  adjacentOffsets.sort((a, b) => a[3] - b[3]);
+  const adjacentStride = adjacentOffsets.length;
+  const toRadians = degrees => degrees * Math.PI / 180;
+  function seededRandom(seed) {
+    return () => {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+  }
+
+  const saveKey = "dusksway.v1";
+  const goalCount = 3;
+  function defaultProgress() {
+    const coarse = window.matchMedia?.("(pointer: coarse)").matches;
+    const mobile = /Android|iPhone|iPad|iPod/i.test(window.navigator?.userAgent ?? "");
+    return {
+      unlocked: [1],
+      best: Array(EVENINGS.length).fill(null),
+      last: Array(EVENINGS.length).fill(null),
+      settings: {
+        volume: T.soundVolume, music: true, flockSize: coarse || mobile ? "medium" : "large", mouseMode: "hover"
+      }
+    };
+  }
+
+  function loadProgress() {
+    const defaults = defaultProgress();
+    try {
+      const stored = JSON.parse(window.localStorage.getItem(saveKey));
+      if (!stored || typeof stored !== "object") return defaults;
+      if (Array.isArray(stored.unlocked)) {
+        defaults.unlocked = [...new Set([1, ...stored.unlocked.filter(n => Number.isInteger(n) && n >= 1 && n <= EVENINGS.length)])]
+          .sort((a, b) => a - b);
+      }
+      for (let i = 0; i < EVENINGS.length; i++) {
+        const share = stored.last?.[i];
+        if (Number.isFinite(share)) defaults.last[i] = saturate(share);
+        const record = stored.best?.[i];
+        if (record && Number.isInteger(record.stars) && Number.isFinite(record.share) &&
+            Array.isArray(record.got) && record.got.length === goalCount) {
+          defaults.best[i] = { stars: clamp(record.stars, 0, goalCount), share: saturate(record.share), got: record.got.map(Boolean) };
+        }
+      }
+      const settings = stored.settings;
+      if (settings) {
+        if (Number.isFinite(settings.volume)) defaults.settings.volume = saturate(settings.volume);
+        if (typeof settings.music === "boolean") defaults.settings.music = settings.music;
+        if (Object.hasOwn(FLOCK_SIZES, settings.flockSize)) defaults.settings.flockSize = settings.flockSize;
+        if (settings.mouseMode === "hover" || settings.mouseMode === "held") defaults.settings.mouseMode = settings.mouseMode;
+      }
+    } catch {
+      // The game also runs from disk in contexts that block local storage.
+    }
+    return defaults;
+  }
+
+  const progress = loadProgress();
+  function saveProgress() {
+    try {
+      window.localStorage.setItem(saveKey, JSON.stringify(progress));
+    } catch {
+      // Keep the current session playable when storage is unavailable.
+    }
+  }
+
+  THREE.ColorManagement.enabled = false;
+  const view = document.getElementById("view");
+  const ui = {
+    root: document.getElementById("interface"),
+    population: document.getElementById("population"),
+    shape: document.getElementById("shape"),
+    shapeName: document.getElementById("shape-name"),
+    fill: document.getElementById("fill-status"),
+    meter: document.getElementById("shape-meter"),
+    holdFill: document.getElementById("hold-fill"),
+    lights: Array.from(document.querySelectorAll("[data-light]")),
+    mouse: document.getElementById("mouse-mode"),
+    mouseLong: document.getElementById("mouse-long"),
+    mouseShort: document.getElementById("mouse-short"),
+    notice: document.getElementById("notice"),
+    soundStatus: document.getElementById("sound-status"),
+    photo: document.getElementById("photo"),
+    free: document.getElementById("free-ui"),
+    freeMenu: document.getElementById("free-menu"),
+    hunterToggle: document.getElementById("hunter-toggle"),
+    play: document.getElementById("play-ui"),
+    pause: document.getElementById("pause"),
+    eveningName: document.getElementById("evening-name"),
+    eveningLight: document.getElementById("evening-light"),
+    eveningFlock: document.getElementById("evening-flock"),
+    eveningHunter: document.getElementById("evening-hunter"),
+    shapeHud: document.getElementById("shape-hud"),
+    eveningShape: document.getElementById("evening-shape"),
+    eveningMeter: document.getElementById("evening-meter"),
+    playHint: document.getElementById("play-hint"),
+    overlay: document.getElementById("overlay"),
+    screen: document.getElementById("screen")
+  };
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  } catch {
+    error.textContent = "Dusksway needs WebGL to draw the marsh. Enable hardware acceleration and reload.";
+    error.hidden = false;
+    return;
+  }
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  renderer.setClearColor(new THREE.Color(WORLD.night.ground));
+  const canvas = renderer.domElement;
+  canvas.tabIndex = -1;
+  view.appendChild(canvas);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(T.fov, 1, T.cameraNear, T.cameraFar);
+  const fog = new THREE.FogExp2(WORLD.dusk.fog, T.fogAir);
+  scene.fog = fog;
+  const cameraTarget = new THREE.Vector3(0, T.middleY, 0);
+  const bounds = { x: 0, yLo: 0, yHi: 0, ceiling: 0 };
+  const centre = { x: 0, y: T.middleY, z: 0 };
+  const FLYING = 0, ARRIVING = 1, LANDING = 2, GONE = 3;
+  const hunters = [];
+  const noHunters = [];
+  const groups = [];
+  let mode = "menu";
+  let screen = "title";
+  let paused = false;
+  let settingsFrom = "title";
+  let introFrom = "evenings";
+  let introNumber = 1;
+  let resetConfirm = false;
+  let sceneTime = 0;
+  let sceneTicks = 0;
+  let flockScale = FLOCK_SIZES[progress.settings.flockSize].scale;
+  let run = null;
+  let freeHunter = false;
+  let weather = WEATHER.calm;
+  let wind = 0;
+  let random = seededRandom(1833);
+  let shape = null;
+  let shapeIndex = T.initialShape;
+  let held = 0;
+  let selectedLight = 0;
+  let renderDarkness = LIGHTS[selectedLight];
+  let t = 0;
+  let ticks = 0;
+  let accumulator = 0;
+  let manualHold = false;
+  let noticeUntil = 0;
+  let noticeText = "";
+  let pointerMode = "none";
+  let mouseHeld = false;
+  let mouseHoldOnly = progress.settings.mouseMode === "held";
+  let touchId = null;
+  let keyboardX = 0;
+  let keyboardY = T.middleY;
+  let lastFlick = -Infinity;
+  let mouseSample = null;
+  const lead = { x: 0, y: T.middleY, previousX: 0, previousY: T.middleY, targetX: 0, targetY: T.middleY };
+  const pointerHistory = [];
+  const pendingSplits = [];
+  const keys = new Set();
+
+  // Web Audio is initialized from a button gesture. Its random variation is independent of the world.
+  let audio = null;
+  let soundMuted = false;
+  let soundStatusTimer = 0;
+  const audioRandom = seededRandom(6197);
+
+  function makePinkNoise(context) {
+    const frames = Math.round(context.sampleRate * T.pinkLength);
+    const seam = Math.round(context.sampleRate * T.pinkSeamTime);
+    const buffer = context.createBuffer(1, frames, context.sampleRate);
+    const wave = buffer.getChannelData(0);
+    const octaves = new Float32Array(T.pinkOctaves);
+    const white = () => audioRandom() * 2 - 1;
+    let sum = 0;
+    for (let i = 0; i < octaves.length; i++) {
+      octaves[i] = white();
+      sum += octaves[i];
+    }
+    for (let i = 0; i < frames + seam; i++) {
+      const counter = i + 1;
+      const octave = 31 - Math.clz32(counter & -counter);
+      if (octave < octaves.length) {
+        sum -= octaves[octave];
+        octaves[octave] = white();
+        sum += octaves[octave];
+      }
+      const sample = clamp((sum + white()) * T.pinkLevel / (octaves.length + 1), -1, 1);
+      if (i < frames) wave[i] = sample;
+      else wave[i - frames] = mix(sample, wave[i - frames], (i - frames) / seam);
+    }
+    return buffer;
+  }
+
+  function createAudio() {
+    const AudioContext = window.AudioContext ?? window.webkitAudioContext;
+    if (!AudioContext) return null;
+    let context;
+    try {
+      context = new AudioContext();
+      const master = context.createGain();
+      master.gain.value = soundMuted || document.hidden ? 0 : progress.settings.volume;
+      const limiter = context.createDynamicsCompressor();
+      limiter.threshold.value = T.audioLimiter;
+      master.connect(limiter);
+      limiter.connect(context.destination);
+
+      const rush = context.createBiquadFilter();
+      rush.type = "bandpass";
+      rush.frequency.value = AUDIO.rush.baseHz;
+      rush.Q.value = T.audioRushQ;
+      const rushGain = context.createGain();
+      rushGain.gain.value = 0;
+      rush.connect(rushGain);
+      rushGain.connect(master);
+
+      const bed = context.createBiquadFilter();
+      bed.type = "lowpass";
+      bed.frequency.value = AUDIO.bedHz;
+      const bedGain = context.createGain();
+      bedGain.gain.value = T.audioBedGain;
+      bed.connect(bedGain);
+      bedGain.connect(master);
+
+      const music = context.createBiquadFilter();
+      music.type = "lowpass";
+      music.frequency.value = T.musicDuskHz;
+      const musicGain = context.createGain();
+      musicGain.gain.value = progress.settings.music ? T.musicGain : 0;
+      music.connect(musicGain);
+      musicGain.connect(master);
+
+      const noise = makePinkNoise(context);
+      const loop = context.createBufferSource();
+      loop.buffer = noise;
+      loop.loop = true;
+      loop.connect(rush);
+      loop.connect(bed);
+      loop.start();
+
+      return {
+        context, master, rush, rushGain, bed, bedGain, music, musicGain, noise,
+        controlAt: context.currentTime, chirpAt: context.currentTime + T.audioChirpDelay,
+        chordAt: context.currentTime + T.audioEffectDelay, chord: 0, chirpRate: 0, chorus: 0
+      };
+    } catch {
+      context?.close().catch(() => {});
+      return null;
+    }
+  }
+
+  function wakeAudio() {
+    audio ??= createAudio();
+    if (audio && audio.context.state !== "running") audio.context.resume().catch(() => {});
+  }
+
+  function syncAudioMix() {
+    if (!audio) return;
+    const now = audio.context.currentTime;
+    const volume = soundMuted || document.hidden ? 0 : progress.settings.volume;
+    audio.master.gain.setTargetAtTime(volume, now, T.audioMixEase);
+    audio.musicGain.gain.setTargetAtTime(progress.settings.music ? T.musicGain : 0, now, T.audioMusicEase);
+  }
+
+  function toggleSound(trusted) {
+    soundMuted = !soundMuted;
+    if (trusted) wakeAudio();
+    syncAudioMix();
+    window.clearTimeout(soundStatusTimer);
+    setText(ui.soundStatus, soundMuted ? "Sound muted" : "Sound on");
+    ui.soundStatus.hidden = false;
+    soundStatusTimer = window.setTimeout(() => { ui.soundStatus.hidden = true; }, T.soundStatusMs);
+  }
+
+  function shortEnvelope(gain, when, length, level) {
+    gain.setValueAtTime(T.audioFloor, when);
+    gain.linearRampToValueAtTime(level, when + length * T.audioAttackShare);
+    gain.exponentialRampToValueAtTime(T.audioFloor, when + length);
+  }
+
+  function tone(when, startHz, endHz, length, level, type) {
+    const context = audio.context;
+    const source = context.createOscillator();
+    const gain = context.createGain();
+    source.type = type;
+    source.frequency.setValueAtTime(startHz, when);
+    if (endHz !== startHz) source.frequency.exponentialRampToValueAtTime(endHz, when + length);
+    shortEnvelope(gain.gain, when, length, level);
+    source.connect(gain);
+    gain.connect(audio.master);
+    source.onended = () => { source.disconnect(); gain.disconnect(); };
+    source.start(when);
+    source.stop(when + length + T.audioStopTail);
+  }
+
+  function toneSequence(notes, when, type = "triangle") {
+    for (const [offset, startHz, endHz, length, gain] of notes) {
+      tone(when + offset, startHz, endHz, length, gain, type);
+    }
+  }
+
+  function rustle(config, when) {
+    const { startHz, endHz, length, gain: level } = config;
+    const context = audio.context;
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    source.buffer = audio.noise;
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(startHz, when);
+    filter.frequency.exponentialRampToValueAtTime(endHz, when + length);
+    shortEnvelope(gain.gain, when, length, level);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(audio.master);
+    source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
+    source.start(when, audioRandom() * (audio.noise.duration - length), length);
+  }
+
+  function playCue(name, result) {
+    if (!audio || soundMuted || document.hidden || audio.context.state !== "running") return;
+    const when = audio.context.currentTime + T.audioEffectDelay;
+    switch (name) {
+      case "warning": toneSequence(AUDIO.warning, when); break;
+      case "split": rustle(AUDIO.split, when); break;
+      case "taken":
+        rustle(AUDIO.taken, when);
+        toneSequence(AUDIO.flurry, when);
+        break;
+      case "shape": toneSequence(AUDIO.shape, when, "sine"); break;
+      case "joined": toneSequence(AUDIO.joined, when); break;
+      case "driven":
+        rustle(AUDIO.drivenRustle, when);
+        toneSequence(AUDIO.driven, when);
+        break;
+      case "result":
+        toneSequence(result.passed ? AUDIO.result.slice(0, result.stars) : AUDIO.failed, when, "sine");
+        break;
+    }
+  }
+
+  function flockMotion(data) {
+    const { velocities, previousVelocities: previous, kind, used } = data;
+    let speedSum = 0;
+    let turnSum = 0;
+    for (let i = 0, p = 0; i < used; i++, p += 3) {
+      if (kind[i] !== FLYING) continue;
+      const x = velocities[p], y = velocities[p + 1], z = velocities[p + 2];
+      const px = previous[p], py = previous[p + 1], pz = previous[p + 2];
+      const speed = Math.sqrt(x * x + y * y + z * z);
+      const lengthProduct = speed * Math.sqrt(px * px + py * py + pz * pz);
+      speedSum += speed;
+      if (lengthProduct > 0) {
+        const cosine = clamp((x * px + y * py + z * pz) / lengthProduct, -1, 1);
+        turnSum += Math.sqrt(2 * (1 - cosine)) / T.step;
+      }
+    }
+    const n = data.count || 1;
+    return {
+      speed: saturate((speedSum / n - T.minSpeed) / (T.maxSpeed - T.minSpeed)),
+      turning: saturate(turnSum / n / T.audioTurnFull)
+    };
+  }
+
+  function updateRush(now) {
+    const active = playingWorld();
+    const data = active || mode === "menu" ? flock : backdrop;
+    const mass = saturate(Math.sqrt(data.count / T.freeFlock));
+    const { speed, turning } = flockMotion(data);
+    const rush = data.count ? (T.audioRushFloor + speed * T.audioRushSpeed + turning * T.audioRushTurn) *
+      mix(T.audioRushSmall, 1, mass) : 0;
+    const windSpeed = Math.abs(wind);
+    audio.rushGain.gain.setTargetAtTime(rush, now, T.audioMixEase);
+    audio.rush.frequency.setTargetAtTime(AUDIO.rush.baseHz + speed * AUDIO.rush.speedHz +
+      turning * AUDIO.rush.turnHz, now, T.audioMixEase);
+    audio.bed.frequency.setTargetAtTime(AUDIO.bedHz + windSpeed * T.audioBedWindHz, now, T.audioMixEase);
+    audio.bedGain.gain.setTargetAtTime(T.audioBedGain + windSpeed * T.audioBedWind, now, T.audioMixEase);
+    audio.music.frequency.setTargetAtTime(mix(T.musicDuskHz, T.musicNightHz,
+      saturate(renderDarkness / T.night)), now, T.audioMixEase);
+    audio.chorus = active && run ? saturate(Math.sqrt(run.landing / T.audioChirpLandings)) : 0;
+    audio.chirpRate = (data.count ? T.audioChirpBase + T.audioChirpFlock * mass : 0) + T.audioChirpChorus * audio.chorus;
+  }
+
+  function playPad(when) {
+    const context = audio.context;
+    const notes = AUDIO.chords[audio.chord];
+    notes.forEach((midi, index) => {
+      const start = when + index * T.musicOffset;
+      const crest = start + T.musicAttack;
+      const end = crest + T.musicSustain + T.musicRelease;
+      const source = context.createOscillator();
+      const gain = context.createGain();
+      source.type = index === 1 ? "triangle" : "sine";
+      source.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+      source.detune.value = (audioRandom() * 2 - 1) * T.musicDetune;
+      gain.gain.setValueAtTime(T.audioFloor, start);
+      gain.gain.linearRampToValueAtTime(T.musicVoiceGain, crest);
+      gain.gain.linearRampToValueAtTime(T.musicVoiceGain * T.musicSustainShare, crest + T.musicSustain);
+      gain.gain.exponentialRampToValueAtTime(T.audioFloor, end);
+      source.connect(gain);
+      gain.connect(audio.music);
+      source.onended = () => { source.disconnect(); gain.disconnect(); };
+      source.start(start);
+      source.stop(end + T.audioStopTail);
+    });
+    audio.chord = (audio.chord + 1) % AUDIO.chords.length;
+  }
+
+  function updateAudio() {
+    if (!audio || document.hidden || audio.context.state !== "running") return;
+    const now = audio.context.currentTime;
+    if (now >= audio.controlAt) {
+      updateRush(now);
+      audio.controlAt = now + T.audioControlEvery;
+    }
+    if (audio.chordAt <= now + T.audioEffectDelay) {
+      const when = Math.max(audio.chordAt, now);
+      playPad(when);
+      audio.chordAt = when + T.musicEvery;
+    }
+    if (audio.chirpRate && now >= audio.chirpAt) {
+      const { pitch, ending, length } = AUDIO.chirp;
+      const startHz = mix(...pitch, audioRandom());
+      tone(now + T.audioEffectDelay, startHz, startHz * mix(...ending, audioRandom()),
+        mix(...length, audioRandom()), T.audioChirpGain * mix(1, T.audioChirpRoostBoost, audio.chorus), "sine");
+      audio.chirpAt = now - Math.log(Math.max(T.audioFloor, audioRandom())) / audio.chirpRate;
+    }
+  }
+
+  document.addEventListener("click", event => {
+    if (event.isTrusted && event.target?.closest?.("button")) wakeAudio();
+  }, true);
+
+  const colour = value => new THREE.Color(value);
+  const paletteNames = Object.keys(WORLD.dusk);
+  const duskColours = Object.fromEntries(paletteNames.map(name => [name, colour(WORLD.dusk[name])]));
+  const nightColours = Object.fromEntries(paletteNames.map(name => [name, colour(WORLD.night[name])]));
+  const colours = Object.fromEntries(paletteNames.map(name => [name, { value: duskColours[name].clone() }]));
+  const lightUniform = { value: renderDarkness };
+  const timeUniform = { value: 0 };
+  const aspectUniform = { value: 1 };
+  const hazeUniform = { value: 0 };
+  const swayUniform = { value: T.reedSway };
+  const sunDirection = new THREE.Vector3();
+  const noiseShader = `
+    float hash(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+    float noise(vec2 p) {
+      vec2 id = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(id), hash(id + vec2(1.0, 0.0)), f.x),
+                 mix(hash(id + vec2(0.0, 1.0)), hash(id + 1.0), f.x), f.y);
+    }
+  `;
+
+  // An angled camera sees the sky sphere by direction. Scenery below it stays in frame on any screen.
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(T.skyRadius, T.skySegments, T.skyRings),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        ...colours, darkness: lightUniform, clock: timeUniform, haze: hazeUniform,
+        sunDirection: { value: sunDirection },
+        sunRadius: { value: WORLD.sun.radius },
+        horizonToSky: { value: new THREE.Vector2(...WORLD.skyMix.horizonToSky) },
+        skyToZenith: { value: new THREE.Vector2(...WORLD.skyMix.skyToZenith) },
+        groundToHorizon: { value: new THREE.Vector2(...WORLD.skyMix.groundToHorizon) },
+        stars: { value: new THREE.Vector3(WORLD.stars.appear, WORLD.stars.full, WORLD.stars.density) },
+        grain: { value: WORLD.skyGrain }
+      },
+      vertexShader: `
+        varying vec3 ray;
+        void main() {
+          ray = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 zenith, sky, horizon, ground, sun, sunDirection, fog;
+        uniform vec3 stars;
+        uniform vec2 horizonToSky, skyToZenith, groundToHorizon;
+        uniform float darkness, clock, sunRadius, grain, haze;
+        varying vec3 ray;
+        ${noiseShader}
+        void main() {
+          vec3 dir = normalize(ray);
+          float elevation = dir.y;
+          float angle = atan(dir.x, -dir.z);
+          vec3 colour = mix(horizon, sky, smoothstep(horizonToSky.x, horizonToSky.y, elevation));
+          colour = mix(colour, zenith, smoothstep(skyToZenith.x, skyToZenith.y, elevation));
+          colour = mix(ground, colour, smoothstep(groundToHorizon.x, groundToHorizon.y, elevation));
+
+          float sunAngle = acos(clamp(dot(dir, sunDirection), -1.0, 1.0));
+          float sunset = 1.0 - 0.91 * darkness;
+          float wideGlow = exp(-sunAngle * sunAngle * 8.0);
+          float closeGlow = exp(-sunAngle * 16.0);
+          colour = mix(colour, sun, (0.25 * wideGlow + 0.38 * closeGlow) * sunset);
+          float disc = 1.0 - smoothstep(sunRadius * 0.93, sunRadius, sunAngle);
+          colour = mix(colour, sun, disc * sunset * 0.91);
+
+          vec2 cloudUV = vec2(angle * 4.0 + clock * 0.014, elevation * 21.0);
+          float cloud = noise(cloudUV) * 0.62 + noise(cloudUV * vec2(2.7, 2.1)) * 0.27
+                      + noise(cloudUV * vec2(6.5, 4.6)) * 0.11;
+          float wisps = smoothstep(0.52, 0.80, cloud) * smoothstep(0.015, 0.13, elevation)
+                      * (1.0 - smoothstep(0.35, 0.80, elevation));
+          colour = mix(colour, mix(sky, zenith, 0.54), wisps * (0.48 - 0.15 * darkness));
+          colour += sun * wisps * closeGlow * sunset * 0.10;
+
+          vec2 starUV = vec2(angle, elevation) * vec2(99.0, 87.0);
+          vec2 starCell = floor(starUV);
+          float starSeed = hash(starCell);
+          vec2 starPoint = vec2(hash(starCell + 17.4), hash(starCell - 29.1)) * 0.72 + 0.14;
+          float star = 1.0 - smoothstep(0.018, 0.093, length(fract(starUV) - starPoint));
+          float starLight = smoothstep(stars.x, stars.y, darkness) * smoothstep(0.11, 0.62, elevation);
+          colour += vec3(1.0, 0.86, 0.81) * star * step(1.0 - stars.z, starSeed) * starLight
+                    * (0.30 + 0.12 * sin(starSeed * 83.0 + clock));
+          colour = mix(colour, fog, haze);
+          colour += (hash(gl_FragCoord.xy) - 0.5) * grain;
+          gl_FragColor = vec4(colour, 1.0);
+        }
+      `
+    })
+  );
+  sky.renderOrder = -30;
+  sky.frustumCulled = false;
+  scene.add(sky);
+
+  const landscape = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      extensions: { derivatives: true },
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        ...colours, darkness: lightUniform, clock: timeUniform, aspect: aspectUniform, haze: hazeUniform,
+        sunX: { value: 0 },
+        horizonLine: { value: 0.12 }
+      },
+      vertexShader: `
+        varying vec2 positionOnScreen;
+        void main() {
+          positionOnScreen = position.xy * 0.5 + 0.5;
+          gl_Position = vec4(position.xy, 0.999, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 sky, horizon, ground, sun, fog;
+        uniform float darkness, clock, aspect, sunX, horizonLine, haze;
+        varying vec2 positionOnScreen;
+        ${noiseShader}
+        void main() {
+          vec2 uv = positionOnScreen;
+          float x = (uv.x - 0.5) * aspect;
+          float farBank = horizonLine + 0.023 + 0.026 * noise(vec2(x * 4.8 + 2.0, 4.3))
+                        + 0.017 * noise(vec2(x * 12.0 - 1.0, 8.0))
+                        + 0.011 * noise(vec2(x * 69.0, 5.3));
+          float nearBank = horizonLine + 0.012 + 0.029 * noise(vec2(x * 5.3 - 3.1, 2.9))
+                         + 0.014 * noise(vec2(x * 24.0 + 1.1, 5.0))
+                         + 0.011 * noise(vec2(x * 148.0, 2.0));
+          float waterline = horizonLine - 0.018 + 0.013 * noise(vec2(x * 6.0, 19.0));
+          float edge = fwidth(uv.y) * 1.25;
+          float farMask = 1.0 - smoothstep(farBank - edge, farBank + edge, uv.y);
+          float nearMask = 1.0 - smoothstep(nearBank - edge, nearBank + edge, uv.y);
+          float waterMask = 1.0 - smoothstep(waterline - edge, waterline + edge, uv.y);
+          vec3 farColour = mix(ground, horizon, 0.42);
+          vec3 nearColour = mix(ground, sky, 0.23);
+          vec3 colour = mix(farColour, nearColour, nearMask);
+
+          float depth = clamp((waterline - uv.y) / horizonLine, 0.0, 1.0);
+          float ripples = noise(vec2(x * 18.0 + clock * 0.18, sqrt(depth) * 75.0));
+          float striation = pow(max(0.0, sin(sqrt(depth) * 330.0 + ripples * 2.7)), 5.0);
+          float glintX = (uv.x - sunX) * aspect;
+          float reflection = exp(-abs(glintX) * (13.0 - 5.0 * depth))
+                           * (0.11 + 0.72 * striation * ripples) * (1.0 - 0.78 * darkness);
+          vec3 water = mix(mix(ground, sky, 0.37), ground * 0.78, depth);
+          water += mix(horizon, sun, 0.36) * (0.22 * reflection + 0.059 * striation * (1.0 - depth));
+          colour = mix(colour, water, waterMask);
+
+          float shore = 0.008 + pow(abs(uv.x - 0.5) * 2.0, 3.4) * 0.052
+                      + 0.029 * noise(vec2(x * 14.0, 35.3));
+          colour = mix(colour, ground * 0.54, 1.0 - smoothstep(shore - edge, shore + edge, uv.y));
+          colour += (hash(gl_FragCoord.xy) - 0.5) * 0.014;
+          gl_FragColor = vec4(mix(colour, fog, haze * (1.0 - depth)), max(farMask, nearMask));
+        }
+      `
+    })
+  );
+  landscape.renderOrder = -20;
+  landscape.frustumCulled = false;
+  scene.add(landscape);
+
+  function makeReeds() {
+    const random = seededRandom(204);
+    const positions = [];
+    const sways = [];
+    const tints = [];
+    function triangle(a, b, c, phase, tint) {
+      for (const point of [a, b, c]) {
+        positions.push(point[0], point[1], 0);
+        sways.push(phase, point[2]);
+        tints.push(tint);
+      }
+    }
+    function strip(a, b, widthA, widthB, phase, tint) {
+      const aLeft = [a[0] - widthA, a[1], a[2]];
+      const aRight = [a[0] + widthA, a[1], a[2]];
+      const bLeft = [b[0] - widthB, b[1], b[2]];
+      const bRight = [b[0] + widthB, b[1], b[2]];
+      triangle(aLeft, aRight, bLeft, phase, tint);
+      triangle(bLeft, aRight, bRight, phase, tint);
+    }
+    for (let i = 0; i < T.reedCount; i++) {
+      const edge = i % 2 ? 1 : -1;
+      const x = i % 8 === 0 ? random() * 2 - 1 : edge * (0.43 + Math.pow(random(), 0.62) * 0.65);
+      const edgeHeight = Math.pow(Math.min(1, Math.abs(x)), 2.6);
+      const height = (0.055 + edgeHeight * 0.52) * (0.26 + random() * 0.74);
+      const base = -1.025 + random() * 0.022;
+      const lean = (random() - 0.52) * height * 0.66 - edge * height * 0.08;
+      const width = 0.0022 + random() * 0.0028;
+      const phase = random() * TAU;
+      const tint = Math.floor(random() * WORLD.reeds.length);
+      const point = f => [x + lean * f * f, base + height * f, f * f];
+      for (let j = 0; j < T.reedSegments; j++) {
+        const a = j / T.reedSegments;
+        const b = (j + 1) / T.reedSegments;
+        strip(point(a), point(b), width * (1 - a * 0.62), width * (1 - b * 0.62), phase, tint);
+      }
+      if (i % 3 !== 0) {
+        const headWidth = width * (1.9 + random());
+        strip(point(0.76), point(0.81), width, headWidth, phase, tint);
+        strip(point(0.81), point(0.96), headWidth, headWidth * 0.88, phase, tint);
+        strip(point(0.96), point(1.02), headWidth * 0.88, 0, phase, tint);
+      }
+      for (let side = -1; side <= 1; side += 2) {
+        const f = 0.21 + random() * 0.29;
+        const root = point(f);
+        const reach = height * (0.12 + 0.28 * random()) * side;
+        const elbow = [root[0] + reach * 0.45, root[1] + height * 0.13, root[2] + 0.07];
+        const tip = [root[0] + reach, root[1] + height * (0.11 + random() * 0.14), root[2] + 0.13];
+        strip(root, elbow, 0, width * 1.5, phase, tint);
+        strip(elbow, tip, width * 1.5, 0, phase, tint);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute("sway", new THREE.Float32BufferAttribute(sways, 2));
+    geometry.setAttribute("tint", new THREE.Float32BufferAttribute(tints, 1));
+    const material = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        clock: timeUniform, darkness: lightUniform, aspect: aspectUniform,
+        swayAmount: swayUniform,
+        shades: { value: WORLD.reeds.map(colour) }
+      },
+      vertexShader: `
+        attribute vec2 sway;
+        attribute float tint;
+        uniform float clock, aspect, swayAmount;
+        varying float reedTint;
+        void main() {
+          float motion = (sin(clock * 1.41 + sway.x) + 0.38 * sin(clock * 2.3 + position.x * 5.0));
+          vec2 p = position.xy;
+          p.x += motion * sway.y * swayAmount / max(0.75, aspect);
+          reedTint = tint;
+          gl_Position = vec4(p, 0.0, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 shades[3];
+        uniform float darkness;
+        varying float reedTint;
+        void main() {
+          vec3 shade = reedTint < 0.5 ? shades[0] : (reedTint < 1.5 ? shades[1] : shades[2]);
+          gl_FragColor = vec4(shade * (1.0 - darkness * 0.20), 1.0);
+        }
+      `
+    });
+    const reeds = new THREE.Mesh(geometry, material);
+    reeds.frustumCulled = false;
+    reeds.renderOrder = 10;
+    return reeds;
+  }
+  scene.add(makeReeds());
+
+  function makeWeatherStreaks() {
+    const variation = seededRandom(297);
+    const capacity = Math.max(...Object.values(WEATHER).map(entry => entry.streaks ?? 0));
+    const points = new Float32Array(capacity * 6);
+    const seeds = new Float32Array(capacity * 2);
+    for (let i = 0; i < capacity; i++) {
+      const x = variation(), y = variation(), drift = variation();
+      points.set([x, y, 0, x, y, 1], i * 6);
+      seeds.set([drift, drift], i * 2);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(points, 3));
+    geometry.setAttribute("seed", new THREE.BufferAttribute(seeds, 1));
+    const streaks = new THREE.LineSegments(geometry, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: false,
+      uniforms: {
+        clock: timeUniform, darkness: lightUniform, aspect: aspectUniform,
+        rain: { value: 0 }, windShift: { value: 0 }, opacity: { value: 0 },
+        streakColour: { value: colour(WORLD.rainStreak) },
+        rainFall: { value: T.rainFall }, rainLength: { value: T.rainLength },
+        windSpeed: { value: T.windStreakSpeed }, windLength: { value: T.windStreakLength }
+      },
+      vertexShader: `
+        attribute float seed;
+        uniform float clock, aspect, rain, windShift, rainFall, rainLength, windSpeed, windLength;
+        varying float strength;
+        void main() {
+          float size = 0.52 + seed * 0.83;
+          float sideways = (0.10 + windShift) * windSpeed * size / max(aspect, 0.6);
+          vec2 move = mix(vec2(sideways, 0.0), vec2(sideways, -rainFall * size), rain);
+          vec2 xy = fract(position.xy + clock * move);
+          float bob = sin(clock * (1.1 + seed) + seed * 37.0) * 0.02;
+          xy.y += (1.0 - rain) * bob;
+          vec2 tail = mix(vec2(-windLength * size, 0.002), vec2(-sideways * 0.051, rainLength * size), rain);
+          xy += tail * (1.0 - position.z);
+          gl_Position = vec4(xy * 2.0 - 1.0, 0.0, 1.0);
+          strength = (0.30 + 0.70 * position.z) * (0.38 + 0.62 * seed);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 streakColour;
+        uniform float darkness, opacity;
+        varying float strength;
+        void main() {
+          gl_FragColor = vec4(streakColour, strength * opacity * (1.0 - 0.45 * darkness));
+        }
+      `
+    }));
+    streaks.frustumCulled = false;
+    streaks.renderOrder = 5;
+    streaks.visible = false;
+    scene.add(streaks);
+    return streaks;
+  }
+
+  const weatherStreaks = makeWeatherStreaks();
+  const rainColour = colour(WORLD.rainStreak), windColour = colour(WORLD.windStreak);
+  function drawWeather() {
+    const count = weather.streaks ?? 0;
+    weatherStreaks.visible = count > 0;
+    if (!count) return;
+    weatherStreaks.geometry.setDrawRange(0, count * 2);
+    const uniforms = weatherStreaks.material.uniforms;
+    const raining = Boolean(weather.falling);
+    uniforms.rain.value = Number(raining);
+    uniforms.streakColour.value = raining ? rainColour : windColour;
+    uniforms.windShift.value = wind;
+    uniforms.opacity.value = raining ? T.rainOpacity : T.windStreakOpacity;
+  }
+
+  const leadMarker = new THREE.Mesh(
+    new THREE.RingGeometry(T.leadRingRadius - T.leadRingWidth, T.leadRingRadius, T.leadRingSegments),
+    new THREE.MeshBasicMaterial({
+      color: WORLD.lead, side: THREE.DoubleSide, transparent: true,
+      opacity: T.leadRingOpacity, depthWrite: false, fog: false
+    })
+  );
+  leadMarker.renderOrder = 2;
+  scene.add(leadMarker);
+
+  const shapeGeometry = new THREE.PlaneGeometry(1, 1);
+  const mostCells = Math.max(...SHAPES.map(definition => definition.rows.join("").replace(/\./g, "").length));
+  const glowOffsets = new THREE.InstancedBufferAttribute(new Float32Array(mostCells * 2), 2);
+  const glowOpacities = new THREE.InstancedBufferAttribute(new Float32Array(mostCells), 1)
+    .setUsage(THREE.DynamicDrawUsage);
+  shapeGeometry.setAttribute("cellOffset", glowOffsets);
+  shapeGeometry.setAttribute("cellOpacity", glowOpacities);
+  const shapeGlow = new THREE.InstancedMesh(
+    shapeGeometry,
+    new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: {
+        glowColour: { value: colour(WORLD.shape) },
+        centre: { value: new THREE.Vector2() },
+        cellSize: { value: T.cell },
+        glowScale: { value: T.glowScale },
+        glowFalloff: { value: WORLD.glowFalloff },
+        fade: { value: 1 }
+      },
+      vertexShader: `
+        attribute vec2 cellOffset;
+        attribute float cellOpacity;
+        uniform vec2 centre;
+        uniform float cellSize, glowScale;
+        varying vec2 glowUV;
+        varying float opacity;
+        void main() {
+          glowUV = uv * 2.0 - 1.0;
+          opacity = cellOpacity;
+          vec2 p = centre + (cellOffset + position.xy * glowScale) * cellSize;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 0.0, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec2 glowUV;
+        varying float opacity;
+        uniform vec3 glowColour;
+        uniform float glowFalloff, fade;
+        void main() {
+          float r2 = dot(glowUV, glowUV);
+          float glow = exp(-glowFalloff * r2) * (1.0 - smoothstep(0.49, 1.0, r2));
+          gl_FragColor = vec4(glowColour, opacity * glow * fade);
+        }
+      `
+    }),
+    mostCells
+  );
+  shapeGlow.count = 0;
+  shapeGlow.renderOrder = -5;
+  shapeGlow.frustumCulled = false;
+  scene.add(shapeGlow);
+
+  // Each starling has two swept wings and a central body. The GPU interpolates its
+  // two simulation snapshots and uses the resulting heading to orient the mesh.
+  function allocateFlock(scale) {
+    const capacity = Math.ceil(T.capacity * scale);
+    const pointData = () => new Float32Array(capacity * 3);
+    const data = {
+      capacity, count: 0, used: 0,
+      positions: pointData(), previous: pointData(),
+      velocities: pointData(), previousVelocities: pointData(),
+      targetOffsets: pointData(),
+      phases: new Float32Array(capacity), tints: new Float32Array(capacity),
+      startle: new Float32Array(capacity),
+      kind: new Uint8Array(capacity),
+      groupFor: new Int16Array(capacity),
+      shown: new Float32Array(capacity),
+      shownDirty: true, positionsDirty: true,
+      lists: new Int32Array(capacity * stride),
+      listLengths: new Uint8Array(capacity)
+    };
+    const geometry = new THREE.BufferGeometry();
+    const dimensions = [T.birdWingspan / 2, 1, T.birdLength];
+    const profile = WORLD.birdProfile.map((value, index) => value * dimensions[index % 3]);
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(profile, 3));
+    for (const [name, buffer, size] of [
+      ["nowPosition", data.positions, 3], ["oldPosition", data.previous, 3],
+      ["nowVelocity", data.velocities, 3], ["oldVelocity", data.previousVelocities, 3],
+      ["phase", data.phases, 1], ["tint", data.tints, 1], ["shown", data.shown, 1]
+    ]) {
+      const usage = size === 3 || name === "shown" ? THREE.DynamicDrawUsage : THREE.StaticDrawUsage;
+      geometry.setAttribute(name, new THREE.InstancedBufferAttribute(buffer, size).setUsage(usage));
+    }
+    const mesh = new THREE.InstancedMesh(geometry, new THREE.ShaderMaterial({
+      side: THREE.DoubleSide, transparent: true, depthWrite: false, fog: true,
+      uniforms: {
+        clock: timeUniform, blend: { value: 1 },
+        wingAngularSpeed: { value: T.wingRate * TAU }, wingBias: { value: T.wingBias },
+        plumage: { value: colour(WORLD.bird) }, opacity: { value: T.birdOpacity },
+        fogColor: { value: fog.color.clone() }, fogDensity: { value: fog.density }
+      },
+      vertexShader: `
+        attribute vec3 nowPosition, oldPosition, nowVelocity, oldVelocity;
+        attribute float phase, tint, shown;
+        uniform float clock, blend, wingAngularSpeed, wingBias;
+        varying float birdTint, viewDepth;
+        void main() {
+          if (shown < 0.5) {
+            gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+            return;
+          }
+          vec3 movement = mix(oldVelocity, nowVelocity, blend);
+          if (dot(movement, movement) < 0.0001) movement = nowVelocity;
+          vec3 forward = normalize(movement + vec3(0.00001, 0.0, 0.0));
+          vec3 side = cross(forward, vec3(0.0, 1.0, 0.0));
+          if (dot(side, side) < 0.0001) side = vec3(1.0, 0.0, 0.0);
+          side = normalize(side);
+          vec3 up = cross(side, forward);
+          vec3 p = mix(oldPosition, nowPosition, blend)
+                 + side * position.x + forward * position.z
+                 + up * position.y * (wingBias + sin(clock * wingAngularSpeed + phase));
+          vec4 viewPosition = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * viewPosition;
+          viewDepth = -viewPosition.z;
+          birdTint = tint;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 plumage, fogColor;
+        uniform float opacity, fogDensity;
+        varying float birdTint, viewDepth;
+        void main() {
+          float fogDepth = fogDensity * viewDepth;
+          float fogShare = 1.0 - exp(-fogDepth * fogDepth);
+          gl_FragColor = vec4(mix(plumage * birdTint, fogColor, fogShare), opacity);
+        }
+      `
+    }), capacity);
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    data.mesh = mesh;
+    data.grid = makeGrid(capacity);
+    scene.add(mesh);
+    return data;
+  }
+
+  function makeGridKeys(capacity) {
+    let size = 1;
+    while (size < capacity * T.hashSpare) size *= 2;
+    return {
+      mask: size - 1, stamp: new Int32Array(size), generation: 0,
+      x: new Int32Array(size), y: new Int32Array(size), z: new Int32Array(size)
+    };
+  }
+
+  function makeGrid(capacity) {
+    const keys = makeGridKeys(capacity);
+    const size = keys.mask + 1;
+    return {
+      ...keys,
+      heads: new Int32Array(size), links: new Int32Array(capacity),
+      cellFor: new Int32Array(capacity), adjacentStamp: new Int32Array(size),
+      adjacent: new Int32Array(size * adjacentStride), adjacentLength: new Uint8Array(size),
+      distances: new Float64Array(stride)
+    };
+  }
+
+  // Open addressing keeps the grid allocation independent of the window's shape.
+  function cellSlot(grid, x, y, z) {
+    let slot = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & grid.mask;
+    while (grid.stamp[slot] === grid.generation &&
+           (grid.x[slot] !== x || grid.y[slot] !== y || grid.z[slot] !== z)) {
+      slot = (slot + 1) & grid.mask;
+    }
+    return slot;
+  }
+
+  function rebuildGrid(data) {
+    const grid = data.grid;
+    const positions = data.positions;
+    grid.generation++;
+    for (let i = 0, p = 0; i < data.used; i++, p += 3) {
+      if (data.kind[i] >= LANDING) continue;
+      const x = Math.floor(positions[p] / T.gridCell);
+      const y = Math.floor(positions[p + 1] / T.gridCell);
+      const z = Math.floor(positions[p + 2] / T.gridCell);
+      const slot = cellSlot(grid, x, y, z);
+      if (grid.stamp[slot] !== grid.generation) {
+        grid.stamp[slot] = grid.generation;
+        grid.x[slot] = x;
+        grid.y[slot] = y;
+        grid.z[slot] = z;
+        grid.heads[slot] = -1;
+      }
+      grid.links[i] = grid.heads[slot];
+      grid.heads[slot] = i;
+      grid.cellFor[i] = slot;
+    }
+  }
+
+  // Birds sharing a cell also share its list of occupied adjacent cells for this step.
+  function cacheAdjacent(grid, slot) {
+    const x = grid.x[slot], y = grid.y[slot], z = grid.z[slot];
+    const offset = slot * adjacentStride;
+    let length = 0;
+    for (let i = 0; i < adjacentStride; i++) {
+      const delta = adjacentOffsets[i];
+      const other = cellSlot(grid, x + delta[0], y + delta[1], z + delta[2]);
+      if (grid.stamp[other] === grid.generation) grid.adjacent[offset + length++] = other;
+    }
+    grid.adjacentLength[slot] = length;
+    grid.adjacentStamp[slot] = grid.generation;
+  }
+
+  function refreshNeighbours(data, tick) {
+    const { grid, positions, lists, listLengths, kind, groupFor } = data;
+    const distances = grid.distances;
+    for (let i = tick % T.neighbourInterval; i < data.used; i += T.neighbourInterval) {
+      if (kind[i] >= LANDING) continue;
+      const group = groupFor[i];
+      const slot = grid.cellFor[i];
+      if (grid.adjacentStamp[slot] !== grid.generation) cacheAdjacent(grid, slot);
+      const adjacentStart = slot * adjacentStride;
+      const adjacentEnd = adjacentStart + grid.adjacentLength[slot];
+      const offset = i * stride;
+      const p = i * 3;
+      const x = positions[p], y = positions[p + 1], z = positions[p + 2];
+      let length = 0;
+      for (let a = adjacentStart; a < adjacentEnd; a++) {
+        const other = grid.adjacent[a];
+        if (length === stride && other !== slot) {
+          // A full list can ignore a cell if even its closest point cannot replace the farthest bird.
+          const minX = grid.x[other] * T.gridCell, minY = grid.y[other] * T.gridCell, minZ = grid.z[other] * T.gridCell;
+          const dx = Math.max(0, minX - x, x - minX - T.gridCell);
+          const dy = Math.max(0, minY - y, y - minY - T.gridCell);
+          const dz = Math.max(0, minZ - z, z - minZ - T.gridCell);
+          if (dx * dx + dy * dy + dz * dz >= distances[stride - 1]) continue;
+        }
+        for (let j = grid.heads[other]; j >= 0; j = grid.links[j]) {
+          if (j === i || groupFor[j] !== group) continue;
+          const q = j * 3;
+          const dx = positions[q] - x, dy = positions[q + 1] - y, dz = positions[q + 2] - z;
+          const distance = dx * dx + dy * dy + dz * dz;
+          if (length === stride && distance >= distances[stride - 1]) continue;
+          let index = Math.min(length, stride - 1);
+          while (index > 0 && distance < distances[index - 1]) {
+            distances[index] = distances[index - 1];
+            lists[offset + index] = lists[offset + index - 1];
+            index--;
+          }
+          distances[index] = distance;
+          lists[offset + index] = j;
+          if (length < stride) length++;
+        }
+      }
+      listLengths[i] = length;
+    }
+  }
+
+  let flock = allocateFlock(flockScale);
+  let backdrop = null;
+  function disposeFlock(data) {
+    scene.remove(data.mesh);
+    data.mesh.geometry.dispose();
+    data.mesh.material.dispose();
+    data.mesh.dispose();
+  }
+
+  function applyFlockSize() {
+    const scale = FLOCK_SIZES[progress.settings.flockSize].scale;
+    if (scale === flockScale) return;
+    flockScale = scale;
+    disposeFlock(flock);
+    if (backdrop) disposeFlock(backdrop);
+    backdrop = null;
+    flock = allocateFlock(flockScale);
+  }
+
+  function setBird(data, i, kind, group, x, y, z, vx, vy, vz, variation) {
+    const p = i * 3;
+    const { positions, previous, velocities, previousVelocities } = data;
+    positions[p] = previous[p] = x;
+    positions[p + 1] = previous[p + 1] = y;
+    positions[p + 2] = previous[p + 2] = z;
+    velocities[p] = previousVelocities[p] = vx;
+    velocities[p + 1] = previousVelocities[p + 1] = vy;
+    velocities[p + 2] = previousVelocities[p + 2] = vz;
+    data.phases[i] = variation() * TAU;
+    data.tints[i] = mix(WORLD.birdTints[0], WORLD.birdTints[1], variation());
+    data.kind[i] = kind;
+    data.groupFor[i] = group;
+    data.shown[i] = 1;
+    data.startle[i] = 0;
+    data.listLengths[i] = 0;
+  }
+
+  function showBirdsThrough(data, end) {
+    data.used = end;
+    data.mesh.count = end;
+    data.mesh.geometry.getAttribute("phase").needsUpdate = true;
+    data.mesh.geometry.getAttribute("tint").needsUpdate = true;
+    data.shownDirty = true;
+    data.positionsDirty = true;
+  }
+
+  function removeBird(i) {
+    flock.kind[i] = GONE;
+    flock.shown[i] = 0;
+    flock.shownDirty = true;
+  }
+
+  function freeFlockCount() {
+    return Math.round(T.freeFlock * flockScale);
+  }
+
+  function seedFreeFlock(data = flock) {
+    const variation = seededRandom(9543);
+    const scatter = () => (variation() + variation() + variation() - 1.5) * T.initialRibbonSpread;
+    data.count = freeFlockCount();
+    for (let i = 0; i < data.count; i++) {
+      const ribbon = (variation() * 2 - 1) * Math.PI;
+      const sway = Math.sin(ribbon);
+      const cross = Math.cos(ribbon);
+      setBird(data, i, FLYING, -1,
+        ribbon / Math.PI * T.initialRibbonWidth + scatter(),
+        T.middleY + T.initialRibbonLift + sway * T.initialRibbonY + scatter(),
+        cross * T.initialRibbonDepth + scatter() * T.ribbonDepthScatter,
+        T.initialSpeed * T.ribbonHeadingX + scatter(),
+        cross * T.initialSpeed * T.ribbonHeadingY + scatter(),
+        sway * T.initialSpeed * T.ribbonHeadingZ + scatter(), variation);
+    }
+    showBirdsThrough(data, data.count);
+    if (data === flock) measureCentre();
+  }
+
+  function startBackdrop(isPause) {
+    backdrop ??= allocateFlock(flockScale);
+    sceneTime = t;
+    sceneTicks = ticks;
+    if (flock.count === 0 || (!isPause && flock.count < T.minBackdropFlock)) {
+      seedFreeFlock(backdrop);
+      return;
+    }
+    const { positions, velocities, kind, phases, tints } = flock;
+    let index = 0;
+    for (let i = 0, p = 0; i < flock.used; i++, p += 3) {
+      if (kind[i] !== FLYING) continue;
+      const target = index * 3;
+      for (let axis = 0; axis < 3; axis++) {
+        backdrop.positions[target + axis] = backdrop.previous[target + axis] = positions[p + axis];
+        backdrop.velocities[target + axis] = backdrop.previousVelocities[target + axis] = velocities[p + axis];
+      }
+      backdrop.phases[index] = phases[i];
+      backdrop.tints[index] = tints[i];
+      backdrop.kind[index] = FLYING;
+      backdrop.groupFor[index] = -1;
+      backdrop.shown[index] = 1;
+      backdrop.startle[index] = 0;
+      backdrop.listLengths[index] = 0;
+      index++;
+    }
+    backdrop.count = index;
+    showBirdsThrough(backdrop, index);
+  }
+
+  function seedEveningFlock(size) {
+    const scatter = () => (random() + random() - 1) * T.entryFlockSpread;
+    flock.count = size;
+    for (let i = 0; i < size; i++) {
+      setBird(flock, i, FLYING, -1, -halfViewWidth - T.entryMargin + scatter(),
+        T.middleY + T.entryFlockY + scatter(), scatter(), T.entryFlapSpeed, 0, 0, random);
+    }
+    showBirdsThrough(flock, size);
+    measureCentre();
+  }
+
+  function measureCentre() {
+    let x = 0, y = 0, z = 0;
+    for (let i = 0, p = 0; i < flock.used; i++, p += 3) {
+      if (flock.kind[i] !== FLYING) continue;
+      x += flock.positions[p];
+      y += flock.positions[p + 1];
+      z += flock.positions[p + 2];
+    }
+    const divisor = flock.count || 1;
+    centre.x = x / divisor;
+    centre.y = flock.count ? y / divisor : T.middleY;
+    centre.z = z / divisor;
+  }
+
+  function placeShape(active) {
+    active.size = Math.min(
+      active.cellSize, bounds.x * 2 * T.fitWidth / active.columns,
+      (bounds.ceiling - bounds.yLo) * T.fitHeight / active.rows
+    );
+    const halfHeight = active.rows * active.size / 2;
+    active.maxDrift = active.drift ? clamp(bounds.x - T.driftSideGap - active.columns * active.size / 2, 0, T.driftAmplitude) : 0;
+    active.x = active.previousX = shapeDrift(active);
+    active.y = clamp(T.middleY, bounds.yLo + halfHeight, bounds.ceiling - halfHeight);
+    shapeGlow.material.uniforms.centre.value.set(active.x, active.y);
+    shapeGlow.material.uniforms.cellSize.value = active.size;
+  }
+
+  function shapeDrift(active) {
+    return Math.sin((t - active.startedAt) * TAU / T.driftPeriod) * active.maxDrift;
+  }
+
+  function selectShape(index, entry = null) {
+    shapeIndex = index;
+    shape = null;
+    shapeGlow.count = 0;
+    const definition = SHAPES[index];
+    if (!definition) return;
+    const rows = definition.rows.length;
+    const columns = Math.max(...definition.rows.map(row => row.length));
+    const lookup = new Int16Array(rows * columns).fill(-1);
+    const cells = [];
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < columns; col++) {
+        if (definition.rows[row][col] !== "#") continue;
+        lookup[row * columns + col] = cells.length;
+        cells.push({ x: col + 0.5 - columns / 2, y: rows / 2 - row - 0.5 });
+      }
+    }
+    shape = {
+      name: definition.name, state: "forming", hold: 0,
+      needs: entry ? Math.ceil(run.fullFlock * entry.share) : 0,
+      coverage: 0, inside: 0, overBox: 0, pull: 0,
+      cellSize: entry?.cell ?? weather.cell ?? T.cell, drift: Boolean(entry?.drift),
+      startedAt: t, finishedAt: null,
+      rows, columns, lookup, cells, counts: new Uint16Array(cells.length)
+    };
+    placeShape(shape);
+    for (let i = 0; i < cells.length; i++) {
+      glowOffsets.setXY(i, cells[i].x, cells[i].y);
+      glowOpacities.setX(i, T.glowEmpty);
+    }
+    glowOffsets.needsUpdate = true;
+    glowOpacities.needsUpdate = true;
+    shapeGlow.count = cells.length;
+
+    const variation = seededRandom(3607 + index);
+    const shuffled = cells.slice();
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const other = Math.floor(variation() * (i + 1));
+      [shuffled[i], shuffled[other]] = [shuffled[other], shuffled[i]];
+    }
+    for (let i = 0, p = 0; i < flock.capacity; i++, p += 3) {
+      const cell = shuffled[i % shuffled.length];
+      flock.targetOffsets[p] = cell.x + variation() - 0.5;
+      flock.targetOffsets[p + 1] = cell.y + variation() - 0.5;
+      flock.targetOffsets[p + 2] = (variation() * 2 - 1) * T.shapeDepth;
+    }
+  }
+
+  function isInBox(active, x, y) {
+    return Math.abs(x - active.x) <= (active.columns / 2 + T.boxPadding) * active.size &&
+           Math.abs(y - active.y) <= (active.rows / 2 + T.boxPadding) * active.size;
+  }
+
+  function isNearShape(active, x, y) {
+    const padding = T.outlinePadding;
+    const rowEnd = Math.min(active.rows - 1, Math.floor(y + padding));
+    const columnEnd = Math.min(active.columns - 1, Math.floor(x + padding));
+    for (let r = Math.max(0, Math.ceil(y - padding - 1)); r <= rowEnd; r++) {
+      for (let c = Math.max(0, Math.ceil(x - padding - 1)); c <= columnEnd; c++) {
+        if (active.lookup[r * active.columns + c] < 0) continue;
+        const dx = Math.max(0, c - x, x - c - 1);
+        const dy = Math.max(0, r - y, y - r - 1);
+        if (dx * dx + dy * dy <= padding * padding) return true;
+      }
+    }
+    return false;
+  }
+
+  function sampleShape(active) {
+    const { x: cameraX, y: cameraY, z: cameraZ } = camera.position;
+    const { counts, lookup, size, columns, rows } = active;
+    counts.fill(0);
+    let overBox = 0;
+    let inside = 0;
+    for (let i = 0, p = 0; i < flock.used; i++, p += 3) {
+      if (flock.kind[i] !== FLYING) continue;
+      const scale = cameraZ / (cameraZ - flock.positions[p + 2]);
+      const x = cameraX + (flock.positions[p] - cameraX) * scale;
+      const y = cameraY + (flock.positions[p + 1] - cameraY) * scale;
+      if (isInBox(active, x, y)) overBox++;
+      const cellX = (x - active.x) / size + columns / 2;
+      const cellY = (active.y - y) / size + rows / 2;
+      const col = Math.floor(cellX);
+      const row = Math.floor(cellY);
+      const index = col >= 0 && col < columns && row >= 0 && row < rows ? lookup[row * columns + col] : -1;
+      if (index >= 0) {
+        counts[index]++;
+        inside++;
+      } else if (isNearShape(active, cellX, cellY)) {
+        inside++;
+      }
+    }
+    const needed = Math.max(T.cellMinBirds, T.cellFlockShare * flock.count / counts.length);
+    let filled = 0;
+    for (let i = 0; i < counts.length; i++) {
+      if (counts[i] >= needed) filled++;
+      glowOpacities.setX(i, mix(T.glowEmpty, T.glowFull, saturate(counts[i] / (needed * T.glowDensity))));
+    }
+    glowOpacities.needsUpdate = true;
+    active.coverage = filled / counts.length;
+    active.inside = inside / (flock.count || 1);
+    active.overBox = overBox / (flock.count || 1);
+  }
+
+  function updateShape(active) {
+    if (!active) return;
+    active.previousX = active.x;
+    active.x = shapeDrift(active);
+    const eligible = flock.count >= active.needs;
+    const canPull = eligible && (mode === "free" || active.state === "forming");
+    if (eligible && (ticks + 1) % T.sampleEvery === 0) sampleShape(active);
+    if (!eligible) {
+      if (active.inside > 0) {
+        glowOpacities.array.fill(T.glowEmpty, 0, active.cells.length);
+        glowOpacities.needsUpdate = true;
+      }
+      active.coverage = 0;
+      active.inside = 0;
+      active.overBox = 0;
+    }
+    let target = 0;
+    if (canPull && pointerMode !== "none" && isInBox(active, lead.x, lead.y)) {
+      target = smooth((active.overBox - T.pullStarts) / (T.pullFull - T.pullStarts));
+    }
+    const change = T.shapeEase * T.step;
+    active.pull += clamp(target - active.pull, -change, change);
+    if (active.state !== "forming") return;
+    const holding = active.coverage >= T.heldCoverage && active.inside >= T.heldInside;
+    active.hold = clamp(active.hold + (holding ? T.step : -T.holdDrain * T.step), 0, T.heldSeconds);
+    const roundingTolerance = Number.EPSILON * T.heldSeconds * (T.heldSeconds / T.step);
+    if (active.hold >= T.heldSeconds - roundingTolerance) {
+      active.hold = T.heldSeconds;
+      finishShape(active, "done");
+    } else if (mode === "play" && timeReached(t - active.startedAt, T.shapeTimeLimit)) {
+      finishShape(active, "missed");
+    }
+  }
+
+  function finishShape(active, status) {
+    active.state = status;
+    active.finishedAt = t;
+    if (run) run.nextShapeAt = t + T.shapeGap;
+    if (status === "done") {
+      held++;
+      showNotice(active.name + " held");
+      playCue("shape");
+    } else {
+      showNotice(active.name + " missed");
+    }
+  }
+
+  function scheduleShape() {
+    if (shape && shape.state !== "forming" && timeReached(t, run.nextShapeAt)) selectShape(SHAPES.length);
+    if (shape || run.roostOpen || timeReached(t, run.callTime - T.shapeCutoff) || !timeReached(t, run.nextShapeAt)) return;
+    const entry = run.definition.shapes[run.nextShape];
+    if (!entry) return;
+    run.nextShape++;
+    selectShape(SHAPES.findIndex(definition => definition.name === entry.name), entry);
+  }
+
+  // Falcon models and markers share the same play-space coordinates as the flock.
+  const ringGeometry = new THREE.PlaneGeometry(2, 2);
+  function makeSceneRing(tint) {
+    const marker = new THREE.Mesh(ringGeometry, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: false,
+      uniforms: {
+        tint: { value: colour(tint) }, opacity: { value: 1 },
+        fraction: { value: 1 }, band: { value: T.hunterRingBand }
+      },
+      vertexShader: `
+        varying vec2 ringXY;
+        void main() {
+          ringXY = uv * 2.0 - 1.0;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 tint;
+        uniform float opacity, fraction, band;
+        varying vec2 ringXY;
+        void main() {
+          float radius = length(ringXY);
+          float angle = fract(atan(ringXY.x, ringXY.y) / 6.2831853 + 1.0);
+          float ring = smoothstep(1.0 - band, 1.0 - band * 0.76, radius)
+                       * (1.0 - smoothstep(0.975, 1.0, radius));
+          gl_FragColor = vec4(tint, ring * step(angle, fraction) * opacity);
+        }
+      `
+    }));
+    marker.renderOrder = 3;
+    marker.frustumCulled = false;
+    marker.visible = false;
+    scene.add(marker);
+    return marker;
+  }
+
+  const falconDark = new THREE.MeshBasicMaterial({
+    color: WORLD.hunterColour, transparent: true, depthWrite: false, side: THREE.DoubleSide
+  });
+  const falconMarking = new THREE.MeshBasicMaterial({
+    color: WORLD.hunterMarkings, transparent: true,
+    opacity: WORLD.hunterMarkingOpacity, depthWrite: false, side: THREE.DoubleSide
+  });
+  function falconPart(points, material) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.renderOrder = 1;
+    return mesh;
+  }
+  function scaleGeometry(points, width, length, side = 1) {
+    return points.map((value, i) => value * (i % 3 === 2 ? length : i % 3 === 0 ? width * side : 1));
+  }
+  function makeHunter(index, interval) {
+    const body = new THREE.Group();
+    const profile = WORLD.hunterProfile;
+    body.add(falconPart(scaleGeometry(profile.body, T.hunterLength, T.hunterLength), falconDark));
+    body.add(falconPart(scaleGeometry(profile.markings, T.hunterLength, T.hunterLength), falconMarking));
+    const wings = [-1, 1].map(side => {
+      const wing = falconPart(scaleGeometry(profile.wing, T.hunterWingspan / 2, T.hunterLength, side), falconDark);
+      body.add(wing);
+      return wing;
+    });
+    scene.add(body);
+    const side = index % 2 ? 1 : -1;
+    const position = new THREE.Vector3(side * offscreenX(), bounds.ceiling, 0);
+    return {
+      body, wings, index, side, interval, state: "cruise", phaseTime: 0,
+      position, previous: position.clone(), velocity: new THREE.Vector3(),
+      facing: new THREE.Vector3(-side, 0, 0), target: new THREE.Vector3(0, T.middleY, 0),
+      warnRing: makeSceneRing(WORLD.warning), mobRing: makeSceneRing(WORLD.waiting),
+      attackClock: 0, attackDue: mode === "free" ? interval :
+        (interval + T.hunterFirstDelay) * (index ? T.hunterSecondDelay : 1),
+      tellT: 0, tell: hunterWarningLength(), picks: [], taken: 0,
+      beyond: null, mob: 0, near: false, swept: false, pullOut: false, exiting: false
+    };
+  }
+
+  function removeHunters() {
+    for (const hunter of hunters) {
+      scene.remove(hunter.body, hunter.warnRing, hunter.mobRing);
+      hunter.body.traverse(part => { if (part.isMesh) part.geometry.dispose(); });
+      hunter.warnRing.material.dispose();
+      hunter.mobRing.material.dispose();
+    }
+    hunters.length = 0;
+  }
+
+  function offscreenX() {
+    return Math.max(halfViewWidth, bounds.x) + T.entryMargin;
+  }
+
+  function hunterWarningLength() {
+    const season = run ? (run.number - 1) / (EVENINGS.length - 1) : 0;
+    return T.hunterTell * (1 - T.hunterTellSeasonDrop * season) * (weather.tell ?? 1);
+  }
+
+  const aimGrid = makeGridKeys(T.capacity);
+  const aimCounts = new Uint16Array(aimGrid.mask + 1);
+  const aimSums = new Float64Array(aimCounts.length * 6);
+  const hunterPoint = new THREE.Vector3();
+  const hunterDirection = new THREE.Vector3();
+  const hunterMotion = new THREE.Vector3();
+  const hunterDrawPoint = new THREE.Vector3();
+
+  function aimHunter(hunter, warningLeft) {
+    const { positions, velocities, kind, used } = flock;
+    aimGrid.generation++;
+    const generation = aimGrid.generation;
+    let busiest = -1;
+    let high = 0;
+    for (let i = 0, p = 0; i < used; i++, p += 3) {
+      if (kind[i] !== FLYING) continue;
+      const x = Math.floor(positions[p] / T.hunterAimCell);
+      const y = Math.floor(positions[p + 1] / T.hunterAimCell);
+      const z = Math.floor(positions[p + 2] / T.hunterAimCell);
+      const slot = cellSlot(aimGrid, x, y, z);
+      const sum = slot * 6;
+      if (aimGrid.stamp[slot] !== generation) {
+        aimGrid.stamp[slot] = generation;
+        aimGrid.x[slot] = x;
+        aimGrid.y[slot] = y;
+        aimGrid.z[slot] = z;
+        aimCounts[slot] = 0;
+        aimSums.fill(0, sum, sum + 6);
+      }
+      const count = ++aimCounts[slot];
+      for (let axis = 0; axis < 3; axis++) {
+        aimSums[sum + axis] += positions[p + axis];
+        aimSums[sum + axis + 3] += velocities[p + axis];
+      }
+      if (count > high) {
+        busiest = sum;
+        high = count;
+      }
+    }
+    if (busiest < 0) return;
+    const x = aimSums[busiest] / high, y = aimSums[busiest + 1] / high, z = aimSums[busiest + 2] / high;
+    hunter.target.set(x, y, z);
+    const seconds = T.hunterAimLead * (hunter.target.distanceTo(hunter.position) / T.hunterDive + warningLeft) / high;
+    hunter.target.set(x + aimSums[busiest + 3] * seconds, y + aimSums[busiest + 4] * seconds,
+      z + aimSums[busiest + 5] * seconds);
+  }
+
+  function cruisePoint(hunter) {
+    const orbit = hunter.index * T.hunterSecondOrbit;
+    const bob = hunter.index * T.hunterSecondBob;
+    if (WORLD.attackFrom === "above") {
+      const angle = t * T.hunterAirOrbit + orbit;
+      hunterPoint.set(centre.x + T.hunterAirX * Math.sin(angle),
+        bounds.ceiling - T.hunterAirY + T.hunterAirY * Math.sin(t * T.hunterAirBob + bob),
+        centre.z + T.hunterAirZ + T.hunterOrbitDepth * Math.cos(angle));
+    } else {
+      const angle = t * T.hunterWaterOrbit + orbit;
+      hunterPoint.set(centre.x + T.hunterWaterX * Math.sin(angle),
+        bounds.yLo + T.hunterWaterY + T.hunterWaterBobSize * Math.sin(t * T.hunterWaterBob + bob),
+        centre.z + T.hunterWaterZ + T.hunterOrbitDepth * Math.cos(angle));
+    }
+    return hunterPoint;
+  }
+
+  function flyToward(hunter, point, speed, ease, approach) {
+    hunterMotion.subVectors(point, hunter.position);
+    const distance = hunterMotion.length();
+    if (distance > 0) hunterMotion.multiplyScalar(Math.min(speed, distance * approach) / distance);
+    hunter.velocity.lerp(hunterMotion, 1 - Math.exp(-T.step / ease));
+    hunter.position.addScaledVector(hunter.velocity, T.step);
+    if (hunter.velocity.lengthSq() > 0) hunter.facing.copy(hunter.velocity).normalize();
+  }
+
+  function nextAttack(hunter, multiplier) {
+    hunter.state = "cruise";
+    hunter.phaseTime = hunter.tellT = hunter.attackClock = 0;
+    hunter.attackDue = hunter.interval * multiplier * (1 + (random() * 2 - 1) * T.hunterIntervalJitter);
+  }
+
+  function startWarning(hunter) {
+    hunter.state = "tell";
+    hunter.phaseTime = hunter.tellT = hunter.mob = 0;
+    hunter.near = false;
+    hunter.tell = hunterWarningLength();
+    aimHunter(hunter, hunter.tell);
+    playCue("warning");
+  }
+
+  function startDive(hunter) {
+    hunter.state = "dive";
+    hunter.phaseTime = hunter.taken = 0;
+    hunter.beyond = null;
+    const { positions, kind, used } = flock;
+    const { x, y, z } = hunter.target;
+    const candidates = [];
+    for (let i = 0, p = 0; i < used; i++, p += 3) {
+      if (kind[i] !== FLYING) continue;
+      const dx = positions[p] - x, dy = positions[p + 1] - y, dz = positions[p + 2] - z;
+      const distance = dx * dx + dy * dy + dz * dz;
+      if (distance <= T.hunterChaseRadius * T.hunterChaseRadius) candidates.push({ i, distance });
+    }
+    candidates.sort((a, b) => a.distance - b.distance);
+    hunter.picks = candidates.slice(0, T.hunterChaseMax).map(candidate => candidate.i);
+    hunterDirection.subVectors(hunter.target, hunter.position);
+    if (hunterDirection.lengthSq() > 0) hunter.facing.copy(hunterDirection).normalize();
+  }
+
+  function dive(hunter) {
+    if (hunter.beyond === null) {
+      const { positions, kind } = flock;
+      let x = 0, y = 0, z = 0, count = 0;
+      for (const i of hunter.picks) {
+        if (kind[i] !== FLYING) continue;
+        const p = i * 3;
+        x += positions[p];
+        y += positions[p + 1];
+        z += positions[p + 2];
+        count++;
+      }
+      if (count > 0) hunterPoint.set(x / count, y / count, z / count);
+      else hunterPoint.copy(hunter.target);
+      hunterDirection.subVectors(hunterPoint, hunter.position);
+      const distance = hunterDirection.length();
+      if (distance <= T.hunterChaseEnd || hunterDirection.dot(hunter.facing) <= 0) {
+        hunter.beyond = 0;
+      } else {
+        hunterDirection.multiplyScalar(1 / distance);
+        const angle = Math.acos(clamp(hunterDirection.dot(hunter.facing), -1, 1));
+        const turn = T.hunterDiveTurn * T.step;
+        if (angle <= turn) {
+          hunter.facing.copy(hunterDirection);
+        } else {
+          const denominator = Math.sin(angle);
+          hunter.facing.multiplyScalar(Math.sin(angle - turn) / denominator)
+            .addScaledVector(hunterDirection, Math.sin(turn) / denominator).normalize();
+        }
+      }
+    }
+    const distance = T.hunterDive * T.step;
+    hunter.velocity.copy(hunter.facing).multiplyScalar(T.hunterDive);
+    hunter.position.addScaledVector(hunter.facing, distance);
+    hunter.swept = true;
+    if (hunter.beyond !== null) {
+      hunter.beyond += distance;
+      hunter.pullOut = hunter.beyond >= T.hunterOvershoot;
+    }
+  }
+
+  function countBirdsNear(x, y, z, radius, stopAt = Infinity) {
+    const { positions, kind, used } = flock;
+    const squareRadius = radius * radius;
+    let count = 0;
+    for (let i = 0, p = 0; i < used; i++, p += 3) {
+      if (kind[i] !== FLYING) continue;
+      const dx = positions[p] - x, dy = positions[p + 1] - y, dz = positions[p + 2] - z;
+      if (dx * dx + dy * dy + dz * dz <= squareRadius && ++count >= stopAt) return count;
+    }
+    return count;
+  }
+
+  function evadeMob(hunter) {
+    const { position, facing, velocity } = hunter;
+    const minY = bounds.yLo + T.hunterAirY;
+    const maxY = bounds.ceiling;
+    let dx = position.x - centre.x, dy = position.y - centre.y;
+    if ((position.x <= -bounds.x && dx < 0) || (position.x >= bounds.x && dx > 0)) dx = 0;
+    if ((position.y <= minY && dy < 0) || (position.y >= maxY && dy > 0)) dy = 0;
+    if (dx === 0 && dy === 0) {
+      dx = Math.abs(position.x) >= bounds.x ? -Math.sign(position.x) : hunter.side;
+    }
+    facing.set(dx, dy, 0).normalize();
+    velocity.copy(facing).multiplyScalar(T.mobSpeed);
+    position.addScaledVector(velocity, T.step);
+  }
+
+  function driveOff(hunter) {
+    hunter.state = "away";
+    hunter.phaseTime = 0;
+    hunter.exiting = true;
+    hunter.near = false;
+    if (run) run.drivenOff++;
+    else freeDrivenOff++;
+    showNotice("The flock drove off the " + WORLD.hunter);
+    playCue("driven");
+  }
+
+  let freeDrivenOff = 0;
+  function updateHunter(hunter) {
+    hunter.previous.copy(hunter.position);
+    hunter.swept = hunter.pullOut = false;
+    hunter.phaseTime += T.step;
+
+    if (hunter.state === "cruise") {
+      if (mobAllowed() && (ticks + 1) % T.sampleEvery === 0) {
+        const { x, y, z } = hunter.position;
+        const threshold = Math.max(Math.ceil(T.mobMinimum * flockScale), Math.ceil(T.mobShare * flock.count));
+        hunter.near = countBirdsNear(x, y, z, T.mobRadius, threshold) >= threshold;
+      }
+      hunter.mob = saturate(hunter.mob + T.step / T.mobFill * (hunter.near ? 1 : -T.mobDrain));
+      if (hunter.mob >= 1 - Number.EPSILON * (T.mobFill / T.step)) {
+        driveOff(hunter);
+        return;
+      }
+      if (hunter.mob > 0) evadeMob(hunter);
+      else flyToward(hunter, cruisePoint(hunter), T.hunterCruise, T.hunterEase, T.hunterResponse);
+      const warmup = mode === "free" ? 0 : T.hunterWarmup;
+      hunter.attackClock += clamp(t - warmup, 0, T.step);
+      if (flock.count && !run?.roostOpen && timeReached(hunter.attackClock, hunter.attackDue) &&
+          !hunters.some(attacking)) startWarning(hunter);
+      return;
+    }
+    hunter.mob = Math.max(0, hunter.mob - T.step * T.mobDrain / T.mobFill);
+
+    if (hunter.state === "tell") {
+      const track = hunter.tell * T.hunterTellTrack;
+      if (hunter.tellT < track) aimHunter(hunter, hunter.tell - Math.min(track, hunter.phaseTime));
+      hunter.tellT = Math.min(hunter.tell, hunter.phaseTime);
+      flyToward(hunter, hunter.target, T.hunterTellSpeed, T.hunterTellEase, T.hunterResponse);
+      if (timeReached(hunter.phaseTime, hunter.tell)) startDive(hunter);
+    } else if (hunter.state === "dive") {
+      dive(hunter);
+    } else if (hunter.state === "recover") {
+      flyToward(hunter, cruisePoint(hunter), T.hunterCruise, T.hunterEase, T.hunterResponse);
+      if (timeReached(hunter.phaseTime, T.hunterRecover)) nextAttack(hunter, 1);
+    } else if (hunter.state === "away") {
+      if (hunter.exiting) {
+        const exit = hunterPoint.set(hunter.side * offscreenX(), hunter.position.y, hunter.position.z);
+        flyToward(hunter, exit, T.hunterCruise, T.hunterEase, T.hunterResponse);
+        if (Math.abs(hunter.position.x) >= Math.abs(exit.x) - T.hunterChaseEnd) hunter.exiting = false;
+      }
+      if (timeReached(hunter.phaseTime, T.mobAwayTime)) {
+        hunter.mob = 0;
+        nextAttack(hunter, T.hunterAwayInterval);
+      }
+    }
+  }
+
+  function attacking(hunter) {
+    return hunter.state === "tell" || hunter.state === "dive";
+  }
+
+  function resolveDive(hunter) {
+    if (!hunter.swept) return;
+    const wasEmpty = hunter.taken === 0;
+    const { positions, previous, kind, used } = flock;
+    const { x, y, z } = hunter.previous;
+    const mx = hunter.position.x - x, my = hunter.position.y - y, mz = hunter.position.z - z;
+    for (let i = 0, p = 0; i < used && hunter.taken < T.hunterCatchMax; i++, p += 3) {
+      if (kind[i] !== FLYING) continue;
+      const dx = previous[p] - x, dy = previous[p + 1] - y, dz = previous[p + 2] - z;
+      const vx = positions[p] - previous[p] - mx;
+      const vy = positions[p + 1] - previous[p + 1] - my;
+      const vz = positions[p + 2] - previous[p + 2] - mz;
+      const motion = vx * vx + vy * vy + vz * vz;
+      const nearest = motion > 0 ? saturate(-(dx * vx + dy * vy + dz * vz) / motion) : 0;
+      const px = dx + vx * nearest, py = dy + vy * nearest, pz = dz + vz * nearest;
+      if (px * px + py * py + pz * pz > T.hunterCatchRadius * T.hunterCatchRadius) continue;
+      removeBird(i);
+      flock.count--;
+      hunter.taken++;
+      if (run) run.lost++;
+      else freeLost++;
+    }
+    if (wasEmpty && hunter.taken > 0) playCue("taken");
+    if (hunter.pullOut) {
+      hunter.state = "recover";
+      hunter.phaseTime = 0;
+      showNotice(hunter.taken ? "The " + WORLD.hunter + " took " + hunter.taken + " " + WORLD.flock :
+        "The " + WORLD.hunter + " missed");
+    }
+  }
+
+  function drawHunters(alpha, active) {
+    for (const hunter of hunters) {
+      const { body, warnRing, mobRing } = hunter;
+      body.visible = active && (hunter.state !== "away" || hunter.exiting);
+      if (!active) {
+        warnRing.visible = mobRing.visible = false;
+        continue;
+      }
+      body.position.copy(hunter.previous).lerp(hunter.position, alpha);
+      body.lookAt(hunterDrawPoint.copy(body.position).add(hunter.facing));
+      body.rotateZ(Math.sin(timeUniform.value * T.mobWobbleRate) * hunter.mob * T.mobWobble);
+      const diving = hunter.state === "dive";
+      const beat = diving ? 0 : Math.sin(timeUniform.value * T.hunterWingbeat * TAU + hunter.index);
+      for (let i = 0; i < hunter.wings.length; i++) {
+        hunter.wings[i].rotation.z = beat * (i ? 1 : -1) * T.hunterWingSweep;
+        hunter.wings[i].scale.x = diving ? T.hunterDiveTuck : 1;
+      }
+      warnRing.visible = hunter.state === "tell";
+      if (warnRing.visible) {
+        const progress = hunter.tellT / hunter.tell;
+        const radius = mix(T.hunterRingStart, T.hunterRingEnd, progress) / 2;
+        warnRing.position.copy(hunter.target);
+        warnRing.quaternion.copy(camera.quaternion);
+        warnRing.scale.setScalar(radius);
+        const pulse = progress < T.hunterTellTrack ?
+          mix(T.hunterRingLow, 1, (1 + Math.sin(hunter.tellT * T.hunterRingPulse)) / 2) : 1;
+        warnRing.material.uniforms.opacity.value = pulse * (weather.ring ?? 1);
+      }
+      mobRing.visible = hunter.state === "cruise" && hunter.mob > 0;
+      if (mobRing.visible) {
+        mobRing.position.copy(body.position);
+        mobRing.quaternion.copy(camera.quaternion);
+        mobRing.scale.setScalar(T.mobRingRadius);
+        mobRing.material.uniforms.fraction.value = hunter.mob;
+      }
+    }
+  }
+
+  function groupPositions(group) {
+    const wide = bounds.x > T.arrivalWideLimit;
+    group.waitX = group.side * bounds.x * (wide ? T.arrivalWideX : T.arrivalNarrowX);
+    group.waitY = wide
+      ? clamp(mix(T.arrivalMinY, T.arrivalMaxY, group.height), bounds.yLo + T.arrivalClearance, bounds.ceiling - T.arrivalClearance)
+      : group.index % 2 === 0 ? bounds.ceiling - T.arrivalClearance : bounds.yLo + T.arrivalClearance;
+    group.entryX = group.side * Math.max(offscreenX(), Math.abs(group.waitX) + T.entryMargin);
+  }
+
+  function spawnGroup(index) {
+    const side = index % 2 === 0 ? -1 : 1;
+    const size = run.groupSize;
+    const group = {
+      index, side, size, height: random(), at: run.groupTimes[index],
+      x: 0, y: 0, z: 0, previousX: 0, previousY: 0, previousZ: 0, state: "in",
+      first: flock.used, end: flock.used + size, marker: makeSceneRing(WORLD.waiting)
+    };
+    group.marker.material.uniforms.opacity.value = T.arrivalRingOpacity;
+    group.marker.scale.setScalar(T.arrivalRingRadius);
+    groupPositions(group);
+    group.x = group.previousX = group.entryX;
+    group.y = group.previousY = group.waitY;
+    const scatter = () => (random() + random() - 1) * T.arrivalScatter;
+    for (let i = group.first; i < group.end; i++) {
+      setBird(flock, i, ARRIVING, index, group.x + scatter(), group.y + scatter(), scatter(),
+        -side * T.entryFlapSpeed, 0, 0, random);
+    }
+    showBirdsThrough(flock, group.end);
+    groups.push(group);
+    run.newcomers += size;
+    showNotice(capitalize(WORLD.flock) + " arriving from the " + (side < 0 ? "left" : "right"));
+  }
+
+  function removeGroupMarker(group) {
+    if (!group.marker) return;
+    scene.remove(group.marker);
+    group.marker.material.dispose();
+    group.marker = null;
+  }
+
+  function finishGroup(group, joined) {
+    group.state = "gone";
+    removeGroupMarker(group);
+    run.newcomers -= group.size;
+    if (joined) {
+      run.joined += group.size;
+      run.joinedGroups++;
+      flock.count += group.size;
+      for (let i = group.first; i < group.end; i++) {
+        flock.kind[i] = FLYING;
+        flock.groupFor[i] = -1;
+        flock.listLengths[i] = 0;
+      }
+      showNotice(group.size + " " + WORLD.flock + " joined");
+      playCue("joined");
+    } else {
+      run.missed += group.size;
+      run.missedGroups++;
+      for (let i = group.first; i < group.end; i++) removeBird(i);
+    }
+  }
+
+  function moveGroups() {
+    while (run.nextGroup < run.groupTimes.length && timeReached(t, run.groupTimes[run.nextGroup])) {
+      spawnGroup(run.nextGroup++);
+    }
+    for (const group of groups) {
+      if (group.state === "gone") continue;
+      group.previousX = group.x;
+      group.previousY = group.y;
+      group.previousZ = group.z;
+      const age = t - group.at;
+      const loiter = age - T.arrivalApproach;
+      const leaving = loiter - T.arrivalWait;
+      if (timeReached(leaving, T.arrivalExit)) {
+        finishGroup(group, false);
+      } else if (leaving >= 0) {
+        group.state = "out";
+        group.x = mix(group.waitX, group.entryX, smooth(leaving / T.arrivalExit));
+        group.y = group.waitY;
+        group.z = 0;
+      } else if (loiter >= 0) {
+        group.state = "waiting";
+        const angle = loiter * TAU / T.arrivalCirclePeriod;
+        group.x = group.waitX + Math.sin(angle) * T.arrivalCircleX;
+        group.y = group.waitY + Math.sin(angle * 2) * T.arrivalCircleY;
+        group.z = Math.sin(angle) * T.arrivalCircleZ;
+      } else {
+        group.x = mix(group.entryX, group.waitX, smooth(age / T.arrivalApproach));
+        group.y = group.waitY;
+      }
+    }
+  }
+
+  function recruitGroups() {
+    for (const group of groups) {
+      if (group.state === "gone") continue;
+      if (countBirdsNear(group.x, group.y, group.z, T.arrivalJoinRadius, T.arrivalJoinCount) >= T.arrivalJoinCount) {
+        finishGroup(group, true);
+      }
+    }
+  }
+
+  function drawGroups(alpha, active) {
+    for (const group of groups) {
+      if (!group.marker) continue;
+      group.marker.visible = active && group.state === "waiting";
+      if (group.marker.visible) {
+        group.marker.position.set(mix(group.previousX, group.x, alpha), mix(group.previousY, group.y, alpha),
+          mix(group.previousZ, group.z, alpha));
+        group.marker.quaternion.copy(camera.quaternion);
+      }
+    }
+  }
+
+  const roostGlow = new THREE.Mesh(new THREE.PlaneGeometry(T.roostHalfWidth * 2, T.roostGlowHeight),
+    new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { tint: { value: colour(WORLD.roostGlow) }, opacity: { value: T.roostGlow } },
+      vertexShader: `
+        varying vec2 glowUV;
+        void main() {
+          glowUV = uv * 2.0 - 1.0;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 tint;
+        uniform float opacity;
+        varying vec2 glowUV;
+        void main() {
+          float horizontal = 1.0 - smoothstep(0.54, 1.0, abs(glowUV.x));
+          float vertical = exp(-4.0 * glowUV.y * glowUV.y) * (1.0 - smoothstep(0.5, 1.0, abs(glowUV.y)));
+          gl_FragColor = vec4(tint, opacity * horizontal * vertical);
+        }
+      `
+    }));
+  roostGlow.renderOrder = -4;
+  roostGlow.visible = false;
+  scene.add(roostGlow);
+
+  function roostPosition() {
+    return { x: run?.definition.roost ?? 0, y: bounds.yLo + T.roostAboveFloor, halfWidth: T.roostHalfWidth };
+  }
+
+  function callRoost() {
+    run.roostOpen = true;
+    if (shape?.state === "forming") finishShape(shape, "missed");
+    showNotice("Bring the flock home to " + WORLD.roost);
+  }
+
+  function updateRoost() {
+    if (!run.roostOpen) return;
+    const { x, halfWidth } = roostPosition();
+    const dropY = bounds.yLo + T.roostHeight;
+    const refill = (run.start + run.joined) * T.roostPerSecond;
+    run.budget = Math.min(run.budget + refill * T.step, refill * T.roostBudgetCap);
+    const { positions, velocities, kind, used } = flock;
+    for (let i = 0, p = 0; i < used && run.budget >= 1; i++, p += 3) {
+      if (kind[i] !== FLYING || positions[p + 1] >= dropY || Math.abs(positions[p] - x) > halfWidth) continue;
+      kind[i] = LANDING;
+      flock.count--;
+      run.landing++;
+      run.budget--;
+      velocities[p] *= T.landingSideShare;
+      velocities[p + 1] = -T.landingSpeed;
+      velocities[p + 2] *= T.landingSideShare;
+    }
+  }
+
+  function moveLanding(i, p) {
+    const { positions, velocities } = flock;
+    positions[p] += velocities[p] * T.step;
+    positions[p + 1] += velocities[p + 1] * T.step;
+    positions[p + 2] += velocities[p + 2] * T.step;
+    const screenBottom = camera.position.y + (camera.position.z - positions[p + 2]) * bottomRaySlope;
+    if (positions[p + 1] < screenBottom - T.landingScreenMargin) {
+      removeBird(i);
+      run.landing--;
+      run.roosted++;
+    }
+  }
+
+  function drawRoost() {
+    roostGlow.visible = mode === "play" && !paused && run.roostOpen;
+    if (!roostGlow.visible) return;
+    const { x, y } = roostPosition();
+    roostGlow.position.set(x, y, 0);
+    const pulse = (1 + Math.sin(timeUniform.value * T.roostPulseRate)) / 2;
+    roostGlow.material.uniforms.opacity.value = T.roostGlow * mix(1 - T.roostPulseDepth, 1, pulse);
+  }
+
+  function steerFlock(data, clock, tick, scenery = false) {
+    const { positions, previous, velocities, previousVelocities, targetOffsets, phases,
+            startle, lists, listLengths, kind, groupFor, used } = data;
+    previous.set(positions);
+    previousVelocities.set(velocities);
+    rebuildGrid(data);
+    refreshNeighbours(data, tick);
+
+    const isLeading = !scenery && pointerMode !== "none";
+    const aimX = isLeading ? lead.x : Math.sin(clock * T.driftRateX) * T.driftX;
+    const aimY = isLeading ? lead.y : T.middleY + Math.sin(clock * T.driftRateY) * T.driftY;
+    const targetShape = scenery ? null : shape;
+    const shapePull = targetShape && data.count >= targetShape.needs ? targetShape.pull : 0;
+    const shapeX = targetShape?.x ?? 0, shapeY = targetShape?.y ?? 0, shapeSize = targetShape?.size ?? 0;
+    const aimForce = isLeading ? T.leadForce : T.driftForce;
+    const speedScale = weather.speed ?? 1;
+    const forceLimitSquared = T.maxForce * T.maxForce;
+    const predators = scenery ? noHunters : hunters;
+    const attackTarget = predators.find(attacking)?.target;
+    for (const hunter of predators) {
+      if (hunter.state === "dive") {
+        hunter.fearRadius = T.hunterFearRadius;
+        hunter.fearForce = T.hunterFearForce;
+      } else if (hunter.state === "tell") {
+        hunter.fearRadius = T.hunterFearRadius * T.hunterTellFearRadius;
+        hunter.fearForce = T.hunterFearForce * T.hunterTellFearForce;
+      } else if (hunter.state === "cruise") {
+        hunter.fearRadius = T.hunterFearRadius * T.hunterCruiseFearRadius;
+        hunter.fearForce = T.hunterFearForce * T.hunterCruiseFearForce;
+      } else {
+        hunter.fearRadius = hunter.fearForce = 0;
+      }
+    }
+
+    for (let i = 0, p = 0; i < used; i++, p += 3) {
+      if (kind[i] === GONE) continue;
+      if (kind[i] === LANDING) {
+        moveLanding(i, p);
+        continue;
+      }
+      const groupIndex = groupFor[i];
+      const group = groupIndex < 0 ? null : groups[groupIndex];
+      const x = previous[p], y = previous[p + 1], z = previous[p + 2];
+      let vx = previousVelocities[p], vy = previousVelocities[p + 1], vz = previousVelocities[p + 2];
+      const phase = phases[i];
+      const alarm = startle[i] / T.startleTime;
+      let ax = Math.sin(clock * T.wobbleX + phase) * T.restlessXZ + wind;
+      let ay = Math.sin(clock * T.wobbleY + phase * T.wobblePhaseY) * T.restlessY;
+      let az = Math.sin(clock * T.wobbleZ + phase * T.wobblePhaseZ) * T.restlessXZ;
+
+      let pressure = 0;
+      if (attackTarget && !group) {
+        const dx = attackTarget.x - x, dy = attackTarget.y - y, dz = attackTarget.z - z;
+        pressure = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy + dz * dz) / T.attackBunchRadius);
+      }
+      const shaping = group ? 0 : shapePull * (1 - T.attackShapeDrop * pressure);
+      const length = listLengths[i];
+      if (length > 0) {
+        let dxSum = 0, dySum = 0, dzSum = 0;
+        let vxSum = 0, vySum = 0, vzSum = 0;
+        let nearby = 0;
+        for (let n = i * stride, end = n + length; n < end; n++) {
+          const neighbour = lists[n];
+          if (kind[neighbour] >= LANDING || groupFor[neighbour] !== groupIndex) continue;
+          nearby++;
+          const q = neighbour * 3;
+          const dx = previous[q] - x, dy = previous[q + 1] - y, dz = previous[q + 2] - z;
+          const distanceSquared = dx * dx + dy * dy + dz * dz;
+          if (distanceSquared > 0 && distanceSquared < T.separationRadius * T.separationRadius) {
+            const distance = Math.sqrt(distanceSquared);
+            const force = T.separation * (T.separationRadius - distance) / (T.separationRadius * distance);
+            ax -= dx * force;
+            ay -= dy * force;
+            az -= dz * force;
+          }
+          dxSum += dx; dySum += dy; dzSum += dz;
+          vxSum += previousVelocities[q]; vySum += previousVelocities[q + 1]; vzSum += previousVelocities[q + 2];
+        }
+        if (nearby > 0) {
+          const alignment = T.alignment * (1 - T.shapeAlignDrop * shaping) * (alarm > 0 ? T.startleAlignment : 1);
+          const cohesion = T.cohesion * (1 - alarm) * (1 + T.attackBunchExtra * pressure) / nearby;
+          ax += alignment * (vxSum / nearby - vx) + cohesion * dxSum;
+          ay += alignment * (vySum / nearby - vy) + cohesion * dySum;
+          az += alignment * (vzSum / nearby - vz) + cohesion * dzSum;
+        }
+      }
+
+      const dx = (group ? group.x : aimX) - x;
+      const dy = (group ? group.y : aimY) - y;
+      const dz = (group ? group.z : 0) - z;
+      const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      const pull = group ? T.arrivalPull : aimForce * (1 - shaping) * (alarm > 0 && isLeading ? T.startleLead : 1);
+      const force = pull / Math.max(T.leadFade, distance);
+      ax += dx * force;
+      ay += dy * force;
+      az += dz * force;
+      if (shaping > 0) {
+        const sx = shapeX + targetOffsets[p] * shapeSize - x;
+        const sy = shapeY + targetOffsets[p + 1] * shapeSize - y;
+        const sz = targetOffsets[p + 2] - z;
+        const strength = shaping * T.shapeForce / Math.max(T.shapeFade, Math.sqrt(sx * sx + sy * sy + sz * sz));
+        ax += sx * strength;
+        ay += sy * strength;
+        az += sz * strength;
+      }
+      if (!group) {
+        ax += (clamp(x, -bounds.x, bounds.x) - x) * T.edgePush;
+        ay += (clamp(y, bounds.yLo, bounds.ceiling) - y) * T.edgePush;
+        az += (clamp(z, -T.edgeDepth, T.edgeDepth) - z) * T.edgePush;
+        for (const hunter of predators) {
+          if (hunter.fearRadius === 0) continue;
+          const dx = x - hunter.position.x, dy = y - hunter.position.y, dz = z - hunter.position.z;
+          const square = dx * dx + dy * dy + dz * dz;
+          if (square <= 0 || square >= hunter.fearRadius * hunter.fearRadius) continue;
+          const distance = Math.sqrt(square);
+          const fear = hunter.fearForce * (1 - distance / hunter.fearRadius) / distance;
+          ax += dx * fear;
+          ay += dy * fear;
+          az += dz * fear;
+        }
+      }
+
+      const forceSquared = ax * ax + ay * ay + az * az;
+      const dt = forceSquared > forceLimitSquared ? T.step * T.maxForce / Math.sqrt(forceSquared) : T.step;
+      vx += ax * dt;
+      vy += ay * dt;
+      vz += az * dt;
+      const speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+      const minSpeed = T.minSpeed * speedScale * (1 - T.shapeMinDrop * shaping);
+      const maxSpeed = T.maxSpeed * speedScale * (1 - T.shapeMaxDrop * shaping);
+      if (speed > 0) {
+        const ratio = clamp(speed, minSpeed, maxSpeed * (1 + T.startleSpeedBonus * alarm)) / speed;
+        vx *= ratio;
+        vy *= ratio;
+        vz *= ratio;
+      } else {
+        vx = minSpeed;
+      }
+      velocities[p] = vx;
+      velocities[p + 1] = vy;
+      velocities[p + 2] = vz;
+      positions[p] = x + vx * T.step;
+      positions[p + 1] = y + vy * T.step;
+      positions[p + 2] = z + vz * T.step;
+      if (alarm > 0) startle[i] = Math.max(0, startle[i] - T.step);
+    }
+    data.positionsDirty = true;
+  }
+
+  const pointerNdc = new THREE.Vector2();
+  const raycaster = new THREE.Raycaster();
+  const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+  const hit = new THREE.Vector3();
+  let halfViewWidth = 0;
+  let bottomRaySlope = 0;
+  const leadBlend = 1 - Math.exp(-T.step / T.leadEase);
+  const keyMoves = new Map([
+    ["arrowleft", [-1, 0]], ["a", [-1, 0]], ["arrowright", [1, 0]], ["d", [1, 0]],
+    ["arrowdown", [0, -1]], ["s", [0, -1]], ["arrowup", [0, 1]], ["w", [0, 1]]
+  ]);
+
+  function resize() {
+    const width = Math.max(1, view.clientWidth);
+    const height = Math.max(1, view.clientHeight);
+    const aspect = width / height;
+    const tangent = Math.tan(toRadians(T.fov / 2));
+    const tilt = toRadians(T.tilt);
+    const distance = Math.max(T.frameHalfHeight / tangent, T.frameHalfWidth / (tangent * aspect));
+    const halfHeight = distance * tangent;
+    halfViewWidth = halfHeight * aspect;
+    bounds.x = clamp(T.edgeWidthShare * halfViewWidth, T.edgeXMin, T.edgeXMax);
+    bounds.yLo = T.middleY - T.floorShare * halfHeight;
+    bounds.yHi = T.middleY + T.ceilingShare * halfHeight;
+    bounds.ceiling = T.middleY + (weather.ceiling ?? T.ceilingShare) * halfHeight;
+    bottomRaySlope = Math.tan(tilt - toRadians(T.fov / 2));
+    camera.position.set(0, T.middleY - distance * Math.sin(tilt), distance * Math.cos(tilt));
+    camera.aspect = aspect;
+    camera.lookAt(cameraTarget);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+    sky.position.copy(camera.position);
+    aspectUniform.value = aspect;
+    landscape.material.uniforms.horizonLine.value = (1 - Math.tan(tilt) / tangent) / 2;
+    const maxAzimuth = Math.atan(tangent * aspect * WORLD.sun.maxScreenOffset);
+    const azimuth = clamp(WORLD.sun.azimuth, -maxAzimuth, maxAzimuth);
+    const elevation = WORLD.sun.elevation;
+    sunDirection.set(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), -Math.cos(azimuth) * Math.cos(elevation));
+    const sunOnScreen = sunDirection.clone().multiplyScalar(T.skyRadius).add(camera.position).project(camera);
+    landscape.material.uniforms.sunX.value = (sunOnScreen.x + 1) / 2;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, T.renderScaleMax));
+    renderer.setSize(width, height, false);
+    if (shape) placeShape(shape);
+    for (const group of groups) {
+      if (group.state !== "gone") groupPositions(group);
+    }
+    if (mouseSample && pointerMode === "mouse") {
+      const point = pointerPoint(mouseSample);
+      if (point) setLead("mouse", point.x, point.y);
+    }
+  }
+
+  function setLead(mode, x, y) {
+    if (!playingWorld()) return;
+    pointerMode = mode;
+    lead.targetX = x;
+    lead.targetY = y;
+  }
+
+  function updateLead() {
+    lead.previousX = lead.x;
+    lead.previousY = lead.y;
+    if (pointerMode === "keyboard") {
+      let dx = 0, dy = 0;
+      for (const key of keys) {
+        const [x, y] = keyMoves.get(key);
+        dx += x;
+        dy += y;
+      }
+      const distance = Math.hypot(dx, dy);
+      if (distance > 0) {
+        keyboardX = clamp(keyboardX + dx / distance * T.keyboardSpeed * T.step, -halfViewWidth, halfViewWidth);
+        keyboardY = clamp(keyboardY + dy / distance * T.keyboardSpeed * T.step, bounds.yLo, bounds.yHi);
+      }
+      lead.targetX = keyboardX;
+      lead.targetY = keyboardY;
+    }
+    if (pointerMode !== "none") {
+      lead.x += (lead.targetX - lead.x) * leadBlend;
+      lead.y += (lead.targetY - lead.y) * leadBlend;
+    }
+  }
+
+  function pointerPoint(event) {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+    pointerNdc.set((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2);
+    raycaster.setFromCamera(pointerNdc, camera);
+    return raycaster.ray.intersectPlane(plane, hit);
+  }
+
+  function rememberPointer(event, point) {
+    const now = event.timeStamp / 1000;
+    const cutoff = now - T.flickWindow;
+    const sample = { time: now, px: event.clientX, py: event.clientY, x: point.x, y: point.y };
+    pointerHistory.push(sample);
+    while (pointerHistory.length > 2 && pointerHistory[1].time <= cutoff) pointerHistory.shift();
+    if (pointerHistory.length < 2 || now - lastFlick < T.flickCooldown) return;
+    const first = pointerHistory[0], second = pointerHistory[1];
+    const withinWindow = second.time - first.time <= T.flickWindow;
+    const part = first.time < cutoff && second.time > first.time && withinWindow
+      ? saturate((cutoff - first.time) / (second.time - first.time))
+      : 0;
+    const dx = sample.px - mix(first.px, second.px, part);
+    const dy = sample.py - mix(first.py, second.py, part);
+    if (Math.hypot(dx, dy) <= window.innerWidth * T.flickSpeed * T.flickWindow) return;
+    pendingSplits.push([mix(first.x, second.x, part), mix(first.y, second.y, part), sample.x, sample.y]);
+    lastFlick = now;
+    pointerHistory.length = 0;
+    pointerHistory.push(sample);
+  }
+
+  function pointWithPointer(event, mode) {
+    const point = pointerPoint(event);
+    if (!point) return;
+    if (pointerMode !== mode) {
+      pointerHistory.length = 0;
+      if (document.activeElement?.matches?.("button:not(:focus-visible)")) canvas.focus({ preventScroll: true });
+    }
+    setLead(mode, point.x, point.y);
+    rememberPointer(event, point);
+  }
+
+  canvas.addEventListener("pointerenter", event => {
+    if (!playingWorld() || event.pointerType !== "mouse") return;
+    mouseHeld = (event.buttons & 1) !== 0;
+    mouseSample = event;
+    if (touchId === null && (!mouseHoldOnly || mouseHeld)) pointWithPointer(event, "mouse");
+  });
+  canvas.addEventListener("pointerdown", event => {
+    if (!playingWorld()) return;
+    if (event.pointerType === "mouse") {
+      if (event.button !== 0) return;
+      mouseHeld = true;
+      mouseSample = event;
+      if (touchId === null) pointWithPointer(event, "mouse");
+    } else if (touchId === null) {
+      touchId = event.pointerId;
+      canvas.setPointerCapture(event.pointerId);
+      pointerHistory.length = 0;
+      pointWithPointer(event, "touch");
+    }
+  });
+  canvas.addEventListener("pointermove", event => {
+    if (!playingWorld()) return;
+    if (event.pointerType === "mouse") {
+      mouseHeld = (event.buttons & 1) !== 0;
+      mouseSample = event;
+      if (touchId === null && (!mouseHoldOnly || mouseHeld)) pointWithPointer(event, "mouse");
+    } else if (event.pointerId === touchId) {
+      pointWithPointer(event, "touch");
+    }
+  });
+  canvas.addEventListener("pointerleave", event => {
+    if (event.pointerType !== "mouse") return;
+    mouseSample = null;
+    if (pointerMode === "mouse") releaseLead();
+  });
+  function finishPointer(event) {
+    if (event.pointerType === "mouse") {
+      if (event.type === "pointerup" && event.button !== 0) return;
+      mouseHeld = false;
+      if ((mouseHoldOnly || event.type === "pointercancel") && pointerMode === "mouse") releaseLead();
+    } else if (event.pointerId === touchId) {
+      touchId = null;
+      if (pointerMode === "touch") releaseLead();
+    }
+  }
+  window.addEventListener("pointerup", finishPointer);
+  window.addEventListener("pointercancel", finishPointer);
+  canvas.addEventListener("lostpointercapture", finishPointer);
+
+  function releaseLead() {
+    pointerMode = "none";
+    keys.clear();
+    pointerHistory.length = 0;
+  }
+
+  window.addEventListener("keydown", event => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const key = event.key.toLowerCase();
+    if (key === "m" && !event.target?.closest?.("input, select")) {
+      if (!event.repeat) toggleSound(event.isTrusted);
+      event.preventDefault();
+      return;
+    }
+    if (key === "escape" || key === "p" && mode === "play") {
+      if (handleBack()) event.preventDefault();
+      return;
+    }
+    if (!playingWorld()) return;
+    if (keyMoves.has(key)) {
+      event.preventDefault();
+      if (pointerMode !== "keyboard") {
+        canvas.focus({ preventScroll: true });
+        keyboardX = lead.x;
+        keyboardY = lead.y;
+        pointerHistory.length = 0;
+        setLead("keyboard", keyboardX, keyboardY);
+      }
+      keys.add(key);
+    } else if (event.code === "Space" && !event.target?.closest?.("button")) {
+      event.preventDefault();
+      const now = event.timeStamp / 1000;
+      if (!event.repeat && now - lastFlick >= T.flickCooldown) {
+        lastFlick = now;
+        pendingSplits.push(null);
+      }
+    }
+  });
+  window.addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
+  window.addEventListener("blur", () => {
+    keys.clear();
+    mouseHeld = false;
+    mouseSample = null;
+    touchId = null;
+    if (pointerMode === "mouse" || pointerMode === "touch") releaseLead();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && mode === "play" && !paused) pauseEvening();
+    if (!document.hidden && audio) wakeAudio();
+    syncAudioMix();
+  });
+
+  function targetOnPlane(target) {
+    const { y, z } = camera.position;
+    const scale = z / (z - target.z);
+    return { x: target.x * scale, y: y + (target.y - y) * scale };
+  }
+
+  function partAttack(hunter) {
+    const { target } = hunter;
+    const axis = hunterDirection.subVectors(target, hunter.position);
+    if (axis.lengthSq() === 0) axis.copy(hunter.facing);
+    axis.normalize();
+    const { kind, positions, velocities, startle, used } = flock;
+    const radiusSquared = T.splitRadius * T.splitRadius;
+    for (let i = 0, p = 0; i < used; i++, p += 3) {
+      if (kind[i] !== FLYING) continue;
+      const x = positions[p] - target.x, y = positions[p + 1] - target.y, z = positions[p + 2] - target.z;
+      const along = x * axis.x + y * axis.y + z * axis.z;
+      if (Math.abs(along) > T.attackSplitLength) continue;
+      let dx = x - along * axis.x, dy = y - along * axis.y, dz = z - along * axis.z;
+      const square = dx * dx + dy * dy + dz * dz;
+      if (square >= radiusSquared) continue;
+      const distance = Math.sqrt(square);
+      if (distance === 0) {
+        const side = i % 2 === 0 ? 1 : -1;
+        if (Math.abs(axis.y) > Math.abs(axis.z)) {
+          dx = side * axis.y;
+          dy = -side * axis.x;
+        } else {
+          dx = side * axis.z;
+          dz = -side * axis.x;
+        }
+      }
+      const length = distance || Math.sqrt(dx * dx + dy * dy + dz * dz);
+      const impulse = T.splitSpeed * (1 - distance / T.splitRadius) / length;
+      velocities[p] += dx * impulse;
+      velocities[p + 1] += dy * impulse;
+      velocities[p + 2] += dz * impulse;
+      startle[i] = T.startleTime;
+    }
+  }
+
+  function applySplit(path) {
+    playCue("split");
+    const attack = hunters.find(attacking);
+    const marker = attack ? targetOnPlane(attack.target) : null;
+    const { x, y } = marker ?? lead;
+    const [x0, y0, x1, y1] = path || [x - T.spaceLength / 2, y, x + T.spaceLength / 2, y];
+    const dx = x1 - x0, dy = y1 - y0;
+    const lengthSquared = dx * dx + dy * dy;
+    if (marker) {
+      const ox = marker.x - x0, oy = marker.y - y0;
+      const fraction = lengthSquared > 0 ? saturate((ox * dx + oy * dy) / lengthSquared) : 0;
+      if (Math.hypot(ox - dx * fraction, oy - dy * fraction) <= T.splitRadius) {
+        partAttack(attack);
+        return;
+      }
+    }
+    const { positions, velocities, startle, kind, used } = flock;
+    const cameraY = camera.position.y, cameraZ = camera.position.z;
+    for (let i = 0, p = 0; i < used; i++, p += 3) {
+      if (kind[i] !== FLYING) continue;
+      const scale = cameraZ / (cameraZ - positions[p + 2]);
+      const bx = positions[p] * scale - x0;
+      const by = cameraY + (positions[p + 1] - cameraY) * scale - y0;
+      const fraction = lengthSquared > 0 ? saturate((bx * dx + by * dy) / lengthSquared) : 0;
+      let awayX = bx - dx * fraction;
+      let awayY = by - dy * fraction;
+      const distance = Math.sqrt(awayX * awayX + awayY * awayY);
+      if (distance >= T.splitRadius) continue;
+      if (distance > 0) {
+        awayX /= distance;
+        awayY /= distance;
+      } else if (lengthSquared > 0) {
+        const signedSize = Math.sqrt(lengthSquared) * (i % 2 === 0 ? 1 : -1);
+        awayX = -dy / signedSize;
+        awayY = dx / signedSize;
+      } else {
+        awayY = i % 2 === 0 ? 1 : -1;
+      }
+      const impulse = T.splitSpeed * (1 - distance / T.splitRadius);
+      velocities[p] += awayX * impulse;
+      velocities[p + 1] += awayY * impulse;
+      startle[i] = T.startleTime;
+    }
+  }
+
+  function showNotice(message) {
+    noticeText = message;
+    noticeUntil = t + T.noticeTime;
+  }
+
+  function mobAllowed() {
+    return mode === "free" || Boolean(run?.definition.mob);
+  }
+
+  function playingWorld() {
+    return mode === "free" || mode === "play" && !paused;
+  }
+
+  function getEveningGoal(goal, share) {
+    switch (goal.type) {
+      case "gather": return run.joinedGroups === run.groupTimes.length;
+      case "fewLost": return run.lost <= (run.start + run.joined) * goal.pct;
+      case "driveOff": return run.drivenOff >= goal.n;
+      case "quickRoost": return run.roosted === run.start + run.joined && run.homeTime !== null &&
+        timeReached(goal.s, run.homeTime - run.callTime);
+      case "homeAll": return share >= goal.pct;
+      default: return false;
+    }
+  }
+
+  function finishEvening() {
+    for (const group of groups) {
+      if (group.state !== "gone") finishGroup(group, false);
+    }
+    const share = run.roosted / (run.start + run.joined);
+    const got = [share >= T.homeStar, held === run.definition.shapes.length, getEveningGoal(run.definition.goal, share)];
+    run.result = { stars: got.filter(Boolean).length, share, got, passed: share >= T.passShare };
+    playCue("result", run.result);
+    run.out = flock.count + run.landing;
+    recordResult();
+    mode = "results";
+    releaseLead();
+    pendingSplits.length = 0;
+    noticeUntil = t;
+    startBackdrop(false);
+    openScreen("results");
+  }
+
+  function recordResult() {
+    const index = run.number - 1;
+    const { stars, share, got, passed } = run.result;
+    const best = progress.best[index];
+    progress.last[index] = share;
+    if (!best || stars > best.stars || stars === best.stars && share > best.share) {
+      progress.best[index] = { stars, share, got: got.slice() };
+    }
+    if (passed && run.number < EVENINGS.length) unlock(run.number + 1);
+    saveProgress();
+  }
+
+  function unlock(number) {
+    if (progress.unlocked.includes(number)) return;
+    progress.unlocked.push(number);
+    progress.unlocked.sort((a, b) => a - b);
+  }
+
+  function step() {
+    if (!playingWorld()) {
+      sceneTime += T.step;
+      steerFlock(mode === "menu" ? flock : backdrop, sceneTime, sceneTicks++, true);
+      if (mode === "menu") measureCentre();
+      return;
+    }
+    t = (ticks + 1) * T.step;
+    updateLead();
+    wind = weather.wind + weather.gust * (T.windGustSlow * Math.sin(T.windGustSlowRate * t) +
+      T.windGustFast * Math.sin(T.windGustFastRate * t + T.windGustPhase));
+    if (mode === "play") {
+      if (!run.roostOpen && timeReached(t, run.callTime)) callRoost();
+      scheduleShape();
+      moveGroups();
+    }
+    for (const hunter of hunters) updateHunter(hunter);
+    for (const split of pendingSplits) applySplit(split);
+    pendingSplits.length = 0;
+    steerFlock(flock, t, ticks);
+    for (const hunter of hunters) resolveDive(hunter);
+    if (mode === "play") {
+      recruitGroups();
+      updateRoost();
+    }
+    updateShape(shape);
+    measureCentre();
+    ticks++;
+    if (mode === "play") {
+      if (run.roostOpen && flock.count === 0 && run.landing === 0 && run.roosted > 0) run.homeTime ??= t;
+      if (timeReached(t, run.definition.duration) ||
+          (run.homeTime !== null && timeReached(t - run.homeTime, T.homeEndDelay))) finishEvening();
+    }
+  }
+
+  function setText(element, value) {
+    if (element.textContent !== value) element.textContent = value;
+  }
+
+  let lastPopulation = -1;
+  function updateInterface() {
+    const inFree = mode === "free";
+    const inPlay = mode === "play" && !paused;
+    ui.free.hidden = !inFree;
+    ui.play.hidden = !inPlay;
+    ui.notice.hidden = !(inFree || inPlay) || t >= noticeUntil;
+    setText(ui.notice, noticeText);
+    if (inPlay) updateEveningInterface();
+    if (!inFree) return;
+    if (lastPopulation !== flock.count) {
+      ui.population.value = flock.count.toLocaleString();
+      lastPopulation = flock.count;
+    }
+    ui.hunterToggle.setAttribute("aria-pressed", String(freeHunter));
+    setText(ui.hunterToggle, capitalize(WORLD.hunter) + (freeHunter ? " on" : " off"));
+    const name = shape ? shape.name : "None";
+    const fill = shape ? (shape.state === "done" ? "Held" : Math.round(shape.coverage * 100) + "% filled") : "";
+    const hold = shape ? shape.hold : 0;
+    if (ui.shapeName.textContent !== name) {
+      ui.shapeName.textContent = name;
+      ui.shape.setAttribute("aria-label", "Change shape, currently " + name);
+    }
+    if (ui.fill.textContent !== fill) ui.fill.textContent = fill;
+    ui.meter.style.visibility = shape ? "visible" : "hidden";
+    ui.holdFill.style.transform = "scaleX(" + hold / T.heldSeconds + ")";
+    ui.meter.setAttribute("aria-valuenow", hold.toFixed(1));
+  }
+
+  function hunterStatus(hunter) {
+    switch (hunter.state) {
+      case "tell": return "taking aim";
+      case "dive": return "attacking";
+      case "recover": return "recovering";
+      case "away": return "gone";
+      default: return hunter.mob > 0 ? "being mobbed" : "circling";
+    }
+  }
+
+  function updateEveningInterface() {
+    const light = saturate(1 - t / run.definition.duration);
+    ui.eveningLight.firstElementChild.style.transform = "scaleX(" + light + ")";
+    ui.eveningLight.setAttribute("aria-valuenow", String(Math.round(light * 100)));
+    ui.eveningMeter.hidden = !shape || run.roostOpen || flock.count < shape.needs;
+    setText(ui.eveningName, run.definition.name);
+    setText(ui.eveningFlock, flock.count + " " + WORLD.flock + " · " + run.roosted + " home · " + run.lost + " lost");
+    ui.eveningHunter.hidden = hunters.length === 0;
+    if (hunters.length) {
+      setText(ui.eveningHunter, capitalize(hunters.length === 1 ? WORLD.hunter : WORLD.hunters) +
+        " · " + hunters.map(hunterStatus).join(" / "));
+    }
+    const arriving = groups.find(group => group.state === "in" || group.state === "waiting");
+    let status;
+    if (run.roostOpen) {
+      status = "Return to " + WORLD.roost + " · " + (flock.count + run.landing) + " still out";
+    } else if (!shape) {
+      status = arriving ? "Newcomers arriving from the " + (arriving.side < 0 ? "left" : "right") : "";
+    } else if (flock.count < shape.needs && shape.state === "forming") {
+      status = "Needs " + shape.needs + " " + WORLD.flock + ". You have " + flock.count + ": gather more.";
+    } else if (shape.state === "forming") {
+      status = shape.name + " · " + Math.round(shape.coverage * 100) + "% filled";
+    } else {
+      status = shape.name + (shape.state === "done" ? " held" : " missed");
+    }
+    ui.shapeHud.hidden = !status;
+    setText(ui.eveningShape, status);
+    const hold = shape?.hold ?? 0;
+    ui.eveningMeter.firstElementChild.style.transform = "scaleX(" + hold / T.heldSeconds + ")";
+    ui.eveningMeter.setAttribute("aria-valuenow", hold.toFixed(1));
+    let hint = "Move, drag, or use the arrow keys to lead";
+    if (run.roostOpen) hint = "Hold the flock low over the glow";
+    else if (hunters.some(attacking)) hint = "Flick or press Space when the coral ring goes steady";
+    else if (arriving && (!shape || flock.count < shape.needs)) hint = "Lead the flock to the newcomers";
+    else if (shape?.state === "forming" && flock.count >= shape.needs) hint = "Lead into the shape and hold the flock there";
+    else if (run.definition.mob) hint = "Lead the flock close to a circling " + WORLD.hunter + " to drive it off";
+    setText(ui.playHint, hint);
+  }
+
+  function drawFlock(data, alpha) {
+    if (data.positionsDirty) {
+      for (const name of ["nowPosition", "oldPosition", "nowVelocity", "oldVelocity"]) {
+        const attribute = data.mesh.geometry.getAttribute(name);
+        attribute.updateRange.offset = 0;
+        attribute.updateRange.count = data.used * 3;
+        attribute.needsUpdate = true;
+      }
+      data.positionsDirty = false;
+    }
+    if (data.shownDirty) {
+      const shown = data.mesh.geometry.getAttribute("shown");
+      shown.updateRange.offset = 0;
+      shown.updateRange.count = data.used;
+      shown.needsUpdate = true;
+      data.shownDirty = false;
+    }
+    data.mesh.material.uniforms.blend.value = alpha;
+  }
+
+  function draw(alpha) {
+    const active = playingWorld();
+    const clock = active ? t : sceneTime;
+    const darkness = run ? T.night * saturate(t / run.definition.duration) : LIGHTS[selectedLight];
+    renderDarkness = mix(renderDarkness, darkness, T.lightEase);
+    lightUniform.value = renderDarkness;
+    hazeUniform.value = weather.haze ?? 0;
+    swayUniform.value = T.reedSway * (1 + Math.abs(wind) / T.reedWindResponse);
+    timeUniform.value = Math.max(0, clock - T.step * (1 - alpha));
+    for (const name of paletteNames) {
+      colours[name].value.copy(duskColours[name]).lerp(nightColours[name], renderDarkness);
+    }
+    fog.color.copy(colours.fog.value);
+    const fogDensity = WORLD.medium === "air" ? T.fogAir * (weather.airFog ?? 1) : T.fogWater * (weather.waterFog ?? 1);
+    fog.density = fogDensity * (1 + T.fogDarkening * renderDarkness);
+
+    const visibleFlock = active || mode === "menu" ? flock : backdrop;
+    flock.mesh.visible = visibleFlock === flock;
+    if (backdrop) backdrop.mesh.visible = visibleFlock === backdrop;
+    drawFlock(visibleFlock, alpha);
+    shapeGlow.visible = active && Boolean(shape);
+    if (shapeGlow.visible) {
+      const uniforms = shapeGlow.material.uniforms;
+      uniforms.centre.value.set(mix(shape.previousX, shape.x, alpha), shape.y);
+      const fading = mode !== "free" && shape.finishedAt !== null;
+      const fade = fading ? 1 - saturate((t - shape.finishedAt) / T.shapeFadeOut) : 1;
+      uniforms.fade.value = fade * (flock.count < shape.needs ? T.shapeNeedsDim : 1);
+    }
+    leadMarker.visible = active && pointerMode !== "none";
+    leadMarker.position.set(mix(lead.previousX, lead.x, alpha), mix(lead.previousY, lead.y, alpha), 0);
+    drawGroups(alpha, active);
+    drawHunters(alpha, active);
+    drawRoost();
+    drawWeather();
+    updateInterface();
+    renderer.render(scene, camera);
+  }
+
+  function selectLight(index) {
+    selectedLight = index;
+    ui.lights.forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
+  }
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function action(text, activate, className) {
+    const button = element("button", text, className);
+    button.type = "button";
+    button.addEventListener("click", activate);
+    return button;
+  }
+
+  function heading(title, subhead) {
+    const box = element("div", undefined, "heading");
+    if (subhead) box.append(element("div", subhead, "label"));
+    const name = element("h2", title);
+    name.id = "screen-title";
+    name.tabIndex = -1;
+    box.append(name);
+    return box;
+  }
+
+  function starsLabel(count) {
+    const tag = element("span", "★".repeat(count) + "☆".repeat(goalCount - count), "stars");
+    tag.setAttribute("role", "img");
+    tag.setAttribute("aria-label", count + " of " + goalCount + " stars");
+    return tag;
+  }
+
+  function goalCopy(definition) {
+    const { goal } = definition;
+    const predator = definition.hunters === 1 ? WORLD.hunter : WORLD.hunters;
+    switch (goal.type) {
+      case "gather": return "Gather every group";
+      case "fewLost": return "Lose no more than " + Math.round(goal.pct * 100) + "% to the " + predator;
+      case "driveOff": {
+        const times = goal.n === 1 ? "once" : goal.n === 2 ? "twice" : goal.n + " times";
+        return "Drive off the " + predator + " " + times;
+      }
+      case "quickRoost": return "Bring the whole flock home within " + goal.s + " seconds of the call";
+      case "homeAll": return "Bring home at least " + Math.round(goal.pct * 100) + "% of the flock";
+      default: return "";
+    }
+  }
+
+  function goalList(definition, met) {
+    const goals = [
+      "Bring home at least " + Math.round(T.homeStar * 100) + "% of the flock",
+      "Hold every shape",
+      goalCopy(definition)
+    ];
+    const list = element("ul", undefined, "goals");
+    list.setAttribute("aria-label", "Evening goals");
+    goals.forEach((text, i) => {
+      const earned = Boolean(met?.[i]);
+      const row = element("li", undefined, earned ? "met" : "");
+      const mark = element("span", earned ? "✓" : "○", "goal-mark");
+      mark.setAttribute("aria-hidden", "true");
+      row.append(mark, element("span", text));
+      if (earned) row.setAttribute("aria-label", text + " — met");
+      list.append(row);
+    });
+    return list;
+  }
+
+  function startingCount(number, scale) {
+    const carry = progress.last[number - 2] ?? 1;
+    return Math.round(EVENINGS[number - 1].start * scale * (T.carryBase + T.carryShare * carry));
+  }
+
+  function renderTitle() {
+    const group = element("div", undefined, "heading");
+    const title = element("h1", "Dusksway", "wordmark");
+    title.id = "screen-title";
+    title.tabIndex = -1;
+    group.append(title, element("p", "Twelve winter evenings with a starling flock over the marsh."));
+    const played = progress.last.some(share => share !== null);
+    const playable = progress.unlocked.find(n => !(progress.best[n - 1]?.stars > 0)) ??
+      progress.unlocked[progress.unlocked.length - 1];
+    const play = action(played ? "Continue: evening " + playable : "Play",
+      () => showIntro(played ? playable : 1, "title"), "primary");
+    const links = element("div", undefined, "button-row");
+    links.append(action("Evenings", () => openScreen("evenings")),
+      action("Free sky", free), action("Settings", () => openSettings("title")));
+    ui.screen.append(group, play, links, element("p", "Move or drag to lead. Flick or press Space to split.", "screen-hint"));
+  }
+
+  function renderEvenings() {
+    ui.screen.classList.add("season");
+    const header = element("div", undefined, "screen-heading-row");
+    const total = progress.best.reduce((sum, runBest) => sum + (runBest?.stars ?? 0), 0);
+    header.append(heading("Evenings"), element("p", total + " / " + EVENINGS.length * goalCount + " stars", "season-stars"));
+    const grid = element("div", undefined, "evening-grid");
+    EVENINGS.forEach((definition, i) => {
+      const number = i + 1;
+      const button = action(undefined, () => showIntro(number, "evenings"), "evening-tile");
+      const available = progress.unlocked.includes(number);
+      button.disabled = !available;
+      button.append(element("span", number + " · " + definition.date, "tile-date"),
+        element("span", definition.name, "tile-name"));
+      if (available) button.append(starsLabel(progress.best[i]?.stars ?? 0));
+      else button.append(element("span", "Locked", "tile-lock"));
+      grid.append(button);
+    });
+    const buttons = element("div", undefined, "button-row");
+    buttons.append(action("Back", () => openScreen("title")));
+    ui.screen.append(header, grid, buttons);
+  }
+
+  function renderIntro() {
+    const number = introNumber;
+    const definition = EVENINGS[number - 1];
+    const scale = FLOCK_SIZES[progress.settings.flockSize].scale;
+    const count = startingCount(number, scale).toLocaleString();
+    const carry = progress.last[number - 2];
+    const lastNight = carry == null ? "" : " (last night you brought home " + Math.round(carry * 100) + "%)";
+    const groupsComing = definition.groups[0] + (definition.groups[0] === 1 ? " group arriving." : " groups arriving.");
+    const buttons = element("div", undefined, "button-row");
+    buttons.append(action("Start", () => start(number), "primary"), action("Back", () => openScreen(introFrom)));
+    ui.screen.append(
+      heading(definition.name, "Evening " + number + " · " + definition.date + " · " + WEATHER[definition.weather][WORLD.medium]),
+      element("p", definition.tip),
+      element("p", "Your flock: " + count + " " + WORLD.flock + lastNight + ", with " + groupsComing, "muted"),
+      goalList(definition, progress.best[number - 1]?.got), buttons
+    );
+  }
+
+  function renderPause() {
+    const buttons = element("div", undefined, "button-stack");
+    buttons.append(action("Resume", resumeEvening, "primary"), action("Restart evening", () => start(run.number)),
+      action("Settings", () => openSettings("pause")), action("Quit to menu", menu));
+    const share = run.roosted / (run.start + run.joined);
+    const met = [share >= T.homeStar, held === run.definition.shapes.length, getEveningGoal(run.definition.goal, share)];
+    ui.screen.append(heading("Paused", run.definition.name), goalList(run.definition, met), buttons);
+  }
+
+  function renderResults() {
+    const { definition, result } = run;
+    const total = run.start + run.joined;
+    const home = run.roosted.toLocaleString() + " of " + total.toLocaleString() + " home (" +
+      Math.round(result.share * 100) + "%)";
+    const details = [];
+    if (run.lost) details.push(run.lost + " " + WORLD.flock + " taken");
+    if (run.out) details.push(run.out + " still out after dark");
+    if (run.missedGroups) details.push(run.missedGroups + (run.missedGroups === 1 ? " group flew on (" : " groups flew on (") + run.missed + " " + WORLD.flock + ")");
+    if (run.drivenOff) details.push(run.drivenOff + " " + (run.drivenOff === 1 ? WORLD.hunter : WORLD.hunters) + " driven off");
+    ui.screen.append(heading(definition.name, "Evening " + run.number + " · " + definition.date),
+      starsLabel(result.stars), goalList(definition, result.got),
+      element("p", home + " · " + held + " of " + definition.shapes.length + " shapes held"));
+    if (details.length) ui.screen.append(element("p", details.join(" · "), "muted"));
+    const buttons = element("div", undefined, "button-row");
+    if (result.passed && run.number < EVENINGS.length) {
+      buttons.append(action("Next evening", () => showIntro(run.number + 1, "evenings"), "primary"));
+    } else if (result.passed) {
+      ui.screen.append(element("p", "The season is over"));
+    } else {
+      const threshold = Math.round(T.passShare * 100) + "%";
+      ui.screen.append(element("p", run.number < EVENINGS.length
+        ? "Bring home at least " + threshold + " to unlock the next evening."
+        : "Bring home at least " + threshold + " to pass this evening.", "muted"));
+    }
+    buttons.append(action("Try again", () => start(run.number), result.passed ? "" : "primary"), action("Menu", menu));
+    ui.screen.append(buttons);
+  }
+
+  function setMouseMode(value) {
+    progress.settings.mouseMode = value;
+    mouseHoldOnly = value === "held";
+    updateMouseControl();
+    if (mouseHoldOnly && !mouseHeld && pointerMode === "mouse") releaseLead();
+    saveProgress();
+  }
+
+  function updateMouseControl() {
+    const description = mouseHoldOnly ? "Mouse leads while held" : "Mouse follows pointer";
+    ui.mouse.setAttribute("aria-pressed", String(mouseHoldOnly));
+    ui.mouse.setAttribute("aria-label", description);
+    setText(ui.mouseLong, description);
+    setText(ui.mouseShort, mouseHoldOnly ? "Mouse hold" : "Mouse hover");
+  }
+
+  function setFlockSize(value) {
+    progress.settings.flockSize = value;
+    if (mode === "menu" && FLOCK_SIZES[value].scale !== flockScale) {
+      applyFlockSize();
+      seedFreeFlock();
+    }
+    saveProgress();
+  }
+
+  function setting(label, control) {
+    const row = element("label", undefined, "setting");
+    row.append(element("span", label), control);
+    return row;
+  }
+
+  function selectSetting(label, value, options, onChange) {
+    const select = element("select");
+    for (const [key, name] of options) {
+      const item = element("option", name);
+      item.value = key;
+      select.append(item);
+    }
+    select.value = value;
+    select.addEventListener("change", () => onChange(select.value));
+    return setting(label, select);
+  }
+
+  function renderSettings() {
+    const settings = progress.settings;
+    const controls = element("div", undefined, "settings-fields");
+    const volume = element("input");
+    volume.type = "range";
+    volume.min = 0;
+    volume.max = T.volumeSteps;
+    volume.step = 1;
+    volume.value = Math.round(settings.volume * T.volumeSteps);
+    const amount = element("output", Math.round(settings.volume * 100) + "%");
+    const volumePair = element("span", undefined, "volume-control");
+    volumePair.append(volume, amount);
+    volume.addEventListener("input", () => {
+      settings.volume = Number(volume.value) / T.volumeSteps;
+      setText(amount, Math.round(settings.volume * 100) + "%");
+      syncAudioMix();
+      saveProgress();
+    });
+    const music = action(settings.music ? "On" : "Off", () => {
+      settings.music = !settings.music;
+      music.setAttribute("aria-pressed", String(settings.music));
+      setText(music, settings.music ? "On" : "Off");
+      syncAudioMix();
+      saveProgress();
+    });
+    music.setAttribute("aria-pressed", String(settings.music));
+    const sizeNote = element("p", "", "screen-hint");
+    sizeNote.setAttribute("role", "status");
+    function noteFlockSize() {
+      const queued = mode === "play" && FLOCK_SIZES[settings.flockSize].scale !== flockScale;
+      sizeNote.hidden = !queued;
+      setText(sizeNote, queued ? "The new flock size applies next evening." : "");
+    }
+    controls.append(setting("Sound volume", volumePair), setting("Music", music),
+      selectSetting("Flock size", settings.flockSize, Object.entries(FLOCK_SIZES).map(([id, size]) => [id, size.label]),
+        value => { setFlockSize(value); noteFlockSize(); }),
+      selectSetting("Mouse mode", settings.mouseMode, [["hover", "Follow pointer"], ["held", "While held"]], setMouseMode));
+    noteFlockSize();
+    const buttons = element("div", undefined, "button-row");
+    const resetStatus = element("p", "", "screen-hint");
+    resetStatus.setAttribute("role", "status");
+    resetStatus.hidden = true;
+    const reset = action("Reset progress", () => {
+      resetStatus.hidden = false;
+      if (!resetConfirm) {
+        resetConfirm = true;
+        setText(reset, "Confirm reset");
+        setText(resetStatus, "Press again to clear evening progress.");
+        return;
+      }
+      resetConfirm = false;
+      progress.unlocked = [1];
+      progress.best.fill(null);
+      progress.last.fill(null);
+      saveProgress();
+      setText(reset, "Reset progress");
+      setText(resetStatus, "Evening progress cleared.");
+    });
+    buttons.append(action("Back", () => openScreen(settingsFrom), "primary"), reset);
+    ui.screen.append(heading("Settings"), controls, sizeNote, buttons, resetStatus);
+  }
+
+  function openScreen(next, focus = true) {
+    screen = next;
+    resetConfirm = false;
+    ui.overlay.hidden = next === null;
+    ui.screen.className = "screen";
+    ui.screen.replaceChildren();
+    if (next === "title") renderTitle();
+    else if (next === "evenings") renderEvenings();
+    else if (next === "intro") renderIntro();
+    else if (next === "settings") renderSettings();
+    else if (next === "pause") renderPause();
+    else if (next === "results") renderResults();
+    updateInterface();
+    if (focus) {
+      const destination = next ? ui.screen.querySelector("#screen-title") : canvas;
+      destination?.focus({ preventScroll: true });
+    }
+  }
+
+  function openSettings(from) {
+    settingsFrom = from;
+    openScreen("settings");
+  }
+
+  function showIntro(number, backTo) {
+    if (!progress.unlocked.includes(number)) return;
+    if (mode !== "menu") enterMenuWorld();
+    introNumber = number;
+    introFrom = backTo;
+    openScreen("intro");
+  }
+
+  function pauseEvening() {
+    if (mode !== "play" || paused) return;
+    paused = true;
+    accumulator = 0;
+    pendingSplits.length = 0;
+    if (pointerMode === "keyboard" || pointerMode === "console") keys.clear();
+    else releaseLead();
+    startBackdrop(true);
+    openScreen("pause");
+  }
+
+  function resumeEvening() {
+    if (mode !== "play" || !paused) return;
+    paused = false;
+    accumulator = 0;
+    openScreen(null);
+  }
+
+  function handleBack() {
+    if (screen === "settings") openScreen(settingsFrom);
+    else if (screen === "intro") openScreen(introFrom);
+    else if (screen === "evenings") openScreen("title");
+    else if (mode === "free" || mode === "results") menu();
+    else if (mode === "play") {
+      if (paused) resumeEvening();
+      else pauseEvening();
+    } else return false;
+    return true;
+  }
+
+  ui.overlay.addEventListener("keydown", event => {
+    if (event.key !== "Tab") return;
+    const controls = ui.screen.querySelectorAll("button:not(:disabled), input, select");
+    const first = controls[0], last = controls[controls.length - 1];
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === ui.screen.querySelector("#screen-title"))) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+  });
+
+  let manualRemainder = 0;
+  let freeLost = 0;
+  function resetWorld() {
+    t = 0;
+    ticks = 0;
+    paused = false;
+    sceneTime = 0;
+    sceneTicks = 0;
+    held = 0;
+    wind = 0;
+    renderDarkness = T.dusk;
+    accumulator = 0;
+    manualRemainder = 0;
+    lastFlick = -Infinity;
+    noticeText = "";
+    noticeUntil = 0;
+    pendingSplits.length = 0;
+    releaseLead();
+    lead.x = lead.targetX = lead.previousX = 0;
+    lead.y = lead.targetY = lead.previousY = T.middleY;
+    removeHunters();
+    for (const group of groups) removeGroupMarker(group);
+    groups.length = 0;
+    selectShape(SHAPES.length);
+  }
+
+  function free() {
+    resetWorld();
+    applyFlockSize();
+    mode = "free";
+    document.title = "Dusksway · Free sky";
+    run = null;
+    weather = WEATHER.calm;
+    freeLost = freeDrivenOff = 0;
+    random = seededRandom(1833);
+    resize();
+    seedFreeFlock();
+    selectShape(T.initialShape);
+    selectLight(0);
+    if (shape) sampleShape(shape);
+    if (freeHunter) hunters.push(makeHunter(0, T.hunterFreeInterval));
+    openScreen(null);
+    return state();
+  }
+
+  function enterMenuWorld() {
+    resetWorld();
+    applyFlockSize();
+    mode = "menu";
+    document.title = "Dusksway";
+    run = null;
+    weather = WEATHER.calm;
+    freeLost = freeDrivenOff = 0;
+    selectLight(0);
+    resize();
+    seedFreeFlock();
+  }
+
+  function menu(focus = true) {
+    enterMenuWorld();
+    openScreen("title", focus);
+    return state();
+  }
+
+  function start(number) {
+    const definition = Number.isInteger(number) ? EVENINGS[number - 1] : null;
+    if (!definition) return state();
+    resetWorld();
+    applyFlockSize();
+    mode = "play";
+    document.title = "Dusksway · " + definition.name;
+    weather = WEATHER[definition.weather];
+    random = seededRandom(1833 + number);
+    const [groupCount, nominalGroupSize] = definition.groups;
+    const groupSize = Math.round(nominalGroupSize * flockScale);
+    const start = startingCount(number, flockScale);
+    run = {
+      definition, number, start, groupSize, nextGroup: 0,
+      groupTimes: Array.from({ length: groupCount }, (_, i) =>
+        mix(T.arrivalFirst, definition.duration * T.arrivalLastShare, i / Math.max(1, groupCount - 1))),
+      fullFlock: (definition.start + groupCount * nominalGroupSize) * flockScale,
+      newcomers: 0, joined: 0, joinedGroups: 0, missed: 0, missedGroups: 0,
+      lost: 0, drivenOff: 0, nextShape: 0, nextShapeAt: T.firstShapeAt, result: null, out: 0,
+      callTime: definition.duration - (definition.roostLead ?? T.roostLeadTime),
+      roostOpen: false, budget: 0, landing: 0, roosted: 0, homeTime: null
+    };
+    resize();
+    seedEveningFlock(start);
+    for (let i = 0; i < definition.hunters; i++) hunters.push(makeHunter(i, definition.interval));
+    openScreen(null);
+    return state();
+  }
+
+  function state() {
+    const result = run?.result;
+    return {
+      mode, paused, evening: run?.number ?? null, t,
+      flock: flock.count, newcomers: run?.newcomers ?? 0, landing: run?.landing ?? 0,
+      roosted: run?.roosted ?? 0, lost: run?.lost ?? freeLost, missed: run?.missed ?? 0, joined: run?.joined ?? 0,
+      start: run?.start ?? freeFlockCount(), held, shapesTotal: run?.definition.shapes.length ?? 0,
+      drivenOff: run?.drivenOff ?? freeDrivenOff, roostOpen: run?.roostOpen ?? false,
+      goal: run ? { ...run.definition.goal } : null, mobAllowed: mobAllowed(),
+      result: result ? { ...result, got: result.got.slice() } : null,
+      shape: shape ? {
+        name: shape.name, state: shape.state, coverage: shape.coverage, inside: shape.inside,
+        hold: shape.hold, needs: shape.needs, x: shape.x, y: shape.y
+      } : null,
+      hunters: hunters.map(hunter => {
+        const { x, y, z } = hunter.position;
+        const target = targetOnPlane(hunter.target);
+        return { state: hunter.state, x, y, z, tx: target.x, ty: target.y, tellT: hunter.tellT, tell: hunter.tell };
+      }),
+      groups: groups.filter(group => group.state === "in" || group.state === "waiting")
+        .map(({ x, y, size }) => ({ x, y, size })),
+      roost: roostPosition(),
+      centre: { ...centre }, bounds: { ...bounds }
+    };
+  }
+
+  window.game = {
+    state,
+    advance(seconds) {
+      if (!Number.isFinite(seconds) || seconds <= 0 || !playingWorld()) return state();
+      const total = manualRemainder + seconds;
+      const steps = Math.floor(total / T.step + 1e-9);
+      manualRemainder = Math.max(0, total - steps * T.step);
+      for (let i = 0; i < steps && mode !== "results"; i++) step();
+      draw(1);
+      return state();
+    },
+    hold(on) {
+      manualHold = Boolean(on);
+      accumulator = 0;
+    },
+    lead(x, y) {
+      if (Number.isFinite(x) && Number.isFinite(y)) setLead("console", x, y);
+    },
+    release: releaseLead,
+    split(...path) {
+      if (!playingWorld()) return;
+      if (path.length === 0) pendingSplits.push(null);
+      else if (path.length === 4 && path.every(Number.isFinite)) pendingSplits.push(path);
+    },
+    start,
+    menu,
+    free,
+    unlockAll() {
+      progress.unlocked = EVENINGS.map((_, i) => i + 1);
+      saveProgress();
+      if (screen === "title" || screen === "evenings") openScreen(screen);
+    },
+    draw() {
+      for (let i = 0; i < T.drawFrames; i++) draw(1);
+    }
+  };
+
+  ui.shape.addEventListener("click", () => selectShape((shapeIndex + 1) % (SHAPES.length + 1)));
+  ui.lights.forEach((button, i) => button.addEventListener("click", () => selectLight(i)));
+  ui.hunterToggle.addEventListener("click", () => {
+    if (mode !== "free") return;
+    freeHunter = !freeHunter;
+    if (freeHunter) hunters.push(makeHunter(0, T.hunterFreeInterval));
+    else removeHunters();
+  });
+  ui.freeMenu.addEventListener("click", menu);
+  ui.pause.addEventListener("click", pauseEvening);
+  ui.mouse.addEventListener("click", () => setMouseMode(mouseHoldOnly ? "hover" : "held"));
+  ui.photo.addEventListener("click", () => {
+    draw(manualHold ? 1 : saturate(accumulator / T.step));
+    canvas.toBlob(blob => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = T.photoPrefix + "-" + new Date().toISOString().replace(/[:.]/g, "-") + ".png";
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), T.photoUrlLifetime);
+    }, "image/png");
+  });
+
+  document.getElementById("flock-word").textContent = WORLD.flock;
+  updateMouseControl();
+  ui.meter.setAttribute("aria-valuemax", T.heldSeconds);
+  ui.eveningMeter.setAttribute("aria-valuemin", 0);
+  ui.eveningMeter.setAttribute("aria-valuemax", T.heldSeconds);
+  ui.eveningLight.setAttribute("aria-valuemin", 0);
+  ui.eveningLight.setAttribute("aria-valuemax", 100);
+  window.addEventListener("resize", resize);
+  menu(false);
+  ui.root.hidden = false;
+
+  let lastFrame = null;
+  function frame(now) {
+    const elapsed = lastFrame === null ? 0 : (now - lastFrame) / 1000;
+    lastFrame = now;
+    if (!manualHold) {
+      accumulator = Math.min(accumulator + elapsed, T.step * T.maxSteps);
+      while (accumulator >= T.step) {
+        step();
+        accumulator -= T.step;
+      }
+    }
+    draw(manualHold ? 1 : saturate(accumulator / T.step));
+    updateAudio();
+    window.requestAnimationFrame(frame);
+  }
+  window.requestAnimationFrame(frame);
+}());
+</script>
+</body>
+</html>
